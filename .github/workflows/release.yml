@@ -1,0 +1,1735 @@
+name: Build release bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New Version"
+        required: true
+      is_major:
+        description: "Major update"
+        required: false
+        type: boolean
+        default: false
+      force_dotnet_build:
+        description: "Force .NET rebuild"
+        required: false
+        type: boolean
+        default: false
+      force_pnpm_install:
+        description: "Force fresh pnpm install"
+        required: false
+        type: boolean
+        default: false
+      force_cargo_clean:
+        description: "Force cargo clean"
+        required: false
+        type: boolean
+        default: false
+      force_nextjs_build:
+        description: "Force Next.js rebuild"
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        # Validates a real build without the public side effects of a real release: no Discord
+        # ping, no version-bump PR (opening one from a branch this far behind main would show the
+        # whole branch diff, not a clean version bump), no public GitHub release. Bundle output
+        # goes to a workflow-run artifact instead, downloadable from the run's summary page.
+        description: "Dry run"
+        required: false
+        type: boolean
+        default: false
+      dry_run_skip_windows:
+        # Only takes effect when dry_run is also true (see build_dotnet_libs'/build_windows_bundle's
+        # `if:` below) - iterating on a Linux-only fix shouldn't have to pay for a full Windows
+        # dotnet+Tauri build every time. build_linux_bundle no longer depends on the Windows job at
+        # all (each platform job is independent - see `publish`), so skipping Windows costs it
+        # nothing regardless of dry_run.
+        description: "Skip Windows build (dry run only)"
+        required: false
+        type: boolean
+        default: false
+      mac_runner:
+        # GitHub sometimes has no free Apple Silicon Mac for hours and cancels the job after ~15
+        # minutes. Intel Macs are a separate pool that runs out far less often and can build the same
+        # Apple Silicon app. Whichever is picked, the other is tried if GitHub never provides it.
+        description: "Mac to build on first (the other is the fallback)"
+        required: false
+        type: choice
+        default: Intel
+        options:
+          - Intel
+          - Apple Silicon
+      skip_r2_upload:
+        # Escape hatch for a Cloudflare-side outage/misconfiguration: `publish`'s R2 upload step
+        # hard-fails by default (deliberately, so a broken upload is never silently missed) - if
+        # that step fails, re-dispatch the same release with this enabled to let the GitHub
+        # release/PR/Discord ping proceed anyway, then backfill the binaries by hand
+        # (`wrangler r2 object put`) once it's working again and re-run publish-r2-manifest.yml,
+        # which fails until they're there. R2 stays on the previous version in the meantime.
+        description: "Skip Cloudflare R2 upload"
+        required: false
+        type: boolean
+        default: false
+
+run-name: Build release v${{ github.event.inputs.version }}
+
+# Prevents two dispatches from racing (both bumping the same version files / publishing at once).
+# cancel-in-progress: false queues a second dispatch behind the first rather than auto-killing it -
+# manually cancelling a run yourself from the Actions UI/CLI is unaffected by this and still works
+# at any time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Least privilege by default - only `publish` (the one job that pushes the version-bump branch,
+# opens the PR, creates the GitHub release, and deletes its own build artifacts) is granted
+# elevated scopes, below.
+permissions: {}
+
+jobs:
+  fetch_previous_version:
+    runs-on: ubuntu-latest
+    outputs:
+      previous_version: ${{ steps.get_version.outputs.previous_version }}
+    steps:
+      - name: Get latest release version
+        id: get_version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Authenticated request avoids the 60 req/hr unauthenticated rate limit; a token is still
+          # valid for this even under this workflow's now-zero default permissions.
+          RESPONSE=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/repos/${{ github.repository }}/releases/latest)
+          PREVIOUS_VERSION=$(echo "$RESPONSE" | jq -r .tag_name)
+
+          if [ -z "$PREVIOUS_VERSION" ] || [ "$PREVIOUS_VERSION" = "null" ]; then
+            echo "::error::Failed to fetch latest release version from GitHub API. Response was:"
+            echo "$RESPONSE"
+            exit 1
+          fi
+
+          echo "Found previous version: $PREVIOUS_VERSION"
+          echo "previous_version=$PREVIOUS_VERSION" >> $GITHUB_OUTPUT
+
+  validate_version:
+    runs-on: ubuntu-latest
+    needs: fetch_previous_version
+    steps:
+      - name: Validate semantic version format
+        id: validate_format
+        uses: matt-usurp/validate-semver@v3
+        with:
+          version: ${{ github.event.inputs.version }}
+
+      - name: Validate version increment
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const prev = '${{ needs.fetch_previous_version.outputs.previous_version }}'.replace(/^v/, '');
+            const next = '${{ github.event.inputs.version }}'.replace(/^v/, '');
+
+            const [prevMajor, prevMinor, prevPatch] = prev.split('.').map(Number);
+            const [nextMajor, nextMinor, nextPatch] = next.split('.').map(Number);
+
+            // Check if it's a valid increment
+            const isMajor = nextMajor > prevMajor && nextMinor === 0 && nextPatch === 0;
+            const isMinor = nextMajor === prevMajor && nextMinor > prevMinor && nextPatch === 0;
+            const isPatch = nextMajor === prevMajor && nextMinor === prevMinor && nextPatch === prevPatch + 1;
+
+            if (!isMajor && !isMinor && !isPatch) {
+              const validOptions = [
+                `${prevMajor}.${prevMinor}.${prevPatch + 1} (patch)`,
+                `${prevMajor}.${prevMinor + 1}.0 (minor)`,
+                `${prevMajor + 1}.0.0 (major)`
+              ];
+
+              core.setFailed(
+                `❌ Invalid version increment!\n\n` +
+                `Current: ${prev}\n` +
+                `Attempted: ${next}\n\n` +
+                `Valid options:\n${validOptions.map(v => `  • ${v}`).join('\n')}`
+              );
+              return;
+            }
+
+            console.log(`✅ Valid version increment: ${prev} → ${next}`);
+            await core.summary
+              .addHeading('Release version')
+              .addRaw(`Bumping ${prev} → ${next}`)
+              .write();
+
+  # Computes the version bump exactly once, so build_windows_bundle/build_linux_bundle can each
+  # apply the same bumped files before building (tauri.conf.json's version stamps the compiled
+  # binary's FileVersion/ProductVersion) without duplicating this script per platform or having one
+  # platform inherit it from a branch the other platform's job used to create. Never commits/pushes
+  # anywhere - just produces files an artifact download applies to each consumer's checkout.
+  prepare:
+    runs-on: ubuntu-latest
+    needs: [fetch_previous_version, validate_version]
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Update version numbers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $previousVersion = "${{ needs.fetch_previous_version.outputs.previous_version }}"
+          $newVersion = "${{ github.event.inputs.version }}"
+
+          # latest.json is what the Tauri updater plugin polls on every existing install - if this
+          # replace silently no-ops (e.g. $previousVersion doesn't textually match file content),
+          # the release still gets published but no existing user's auto-update would ever fire,
+          # since latest.json would still claim the old version is current. Verify both files
+          # actually changed rather than trusting the replace succeeded.
+          #
+          # Get-Content returns a string array (one element per line). Applying -match/-notmatch
+          # to an array does NOT yield a boolean - it returns the subset of elements that satisfy
+          # the condition, which for -notmatch is "every line that doesn't contain the version"
+          # (i.e. almost every line in the file). That array is always non-empty and therefore
+          # always truthy, so the check would throw unconditionally regardless of whether the
+          # replace worked. Join to a single string first so -notmatch actually evaluates the
+          # whole file content as one match target.
+          $tauriConf = Get-Content src-tauri/tauri.conf.json
+          $updatedTauriConf = $tauriConf -replace [regex]::Escape($previousVersion), $newVersion
+          if (($updatedTauriConf -join "`n") -notmatch [regex]::Escape($newVersion)) {
+            throw "tauri.conf.json version replace did not match - previous_version ($previousVersion) may not match file content"
+          }
+          $updatedTauriConf | Set-Content src-tauri/tauri.conf.json
+
+          $latest = Get-Content latest.json
+          $updatedLatest = $latest -replace [regex]::Escape($previousVersion), $newVersion
+          if (($updatedLatest -join "`n") -notmatch [regex]::Escape($newVersion)) {
+            throw "latest.json version replace did not match - previous_version ($previousVersion) may not match file content"
+          }
+          $updatedLatest | Set-Content latest.json
+
+          # package.json/Cargo.toml are stuck at 0.1.0, not the previous release tag, so a
+          # $previousVersion replace (as above) would silently match nothing. Bump each directly
+          # instead. Neither value feeds the shipped exe's FileVersion/ProductVersion (that comes
+          # from tauri.conf.json alone) - this is version-string hygiene only.
+          npm pkg set version="$newVersion"
+          if ($LASTEXITCODE -ne 0) { throw "npm pkg set failed with exit code $LASTEXITCODE" }
+
+          # Cargo.toml has exactly one `version = "..."` line (under [package], no dependency-table
+          # collision) - confirmed via grep before relying on this regex.
+          $cargoToml = Get-Content src-tauri/Cargo.toml
+          $updatedCargoToml = $cargoToml -replace '^version = "[^"]+"$', "version = `"$newVersion`""
+          if (($updatedCargoToml -join "`n") -notmatch [regex]::Escape($newVersion)) {
+            throw "Cargo.toml version replace did not match expected 'version = `"...`"' line"
+          }
+          $updatedCargoToml | Set-Content src-tauri/Cargo.toml
+
+      - name: Upload version-bumped files
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-files
+          retention-days: 1
+          path: |
+            src-tauri/tauri.conf.json
+            latest.json
+            package.json
+            src-tauri/Cargo.toml
+
+  build_dotnet_libs:
+    runs-on: windows-latest
+    needs: [fetch_previous_version, validate_version]
+    # Skipped only on a dry run that also requests dry_run_skip_windows - its only consumer
+    # (build_windows_bundle below) is skipped by the same condition, so there's nothing left to
+    # build this for in that case.
+    if: github.event.inputs.dry_run != 'true' || github.event.inputs.dry_run_skip_windows != 'true'
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Prepare NuGet cache directory
+        run: |
+          # Create directory if it doesn't exist
+          mkdir -Force "C:\Users\runneradmin\.nuget\packages"
+          # Get and report actual NuGet packages location
+          dotnet nuget locals global-packages --list
+        shell: pwsh
+
+      - name: Setup NuGet cache
+        id: cache-msbuild
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\Users\runneradmin\.nuget\packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET cache
+        id: cache-dotnet
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/libs/
+          key: ${{ runner.os }}-dotnet-${{ hashFiles('libs/**/*.cs', 'libs/**/*.csproj', '.github/workflows/release.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-dotnet-
+
+      - name: Build SteamUtility
+        if: steps.cache-dotnet.outputs.cache-hit != 'true' || github.event.inputs.force_dotnet_build == 'true'
+        # -o is resolved relative to this step's cwd (repo root), not the project file's directory.
+        # DebugType=none - tauri.conf.json bundles everything under libs/*, so a .pdb here would
+        # otherwise ship in the installer for nothing. Single dotnet publish step now that the old
+        # Steamworks.NET SteamUtility and SteamKit2 SteamAgent projects have been merged into one.
+        # $ErrorActionPreference/$LASTEXITCODE check: a pwsh step's pass/fail is the wrapping
+        # pwsh.exe exit code, NOT $LASTEXITCODE - a failing dotnet publish would otherwise report
+        # this step green and silently carry a stale/missing SteamUtility.exe into the release.
+        # PublishSingleFile=false (deliberately, was true) - the bundled single-file exe was
+        # confirmed via side-by-side VirusTotal testing to be what SecureAge's engine flags as
+        # malicious (a self-extracting single-file .NET bundle reads as packer-like behavior to its
+        # heuristics); the plain multi-file self-contained output came back clean across several
+        # test configurations. SteamUtility.csproj's RemoveDiagnosticOnlyPublishFiles target prunes
+        # the resulting loose-file output back down close to the old single-file size.
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish .\libs\SteamUtility\SteamUtility.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=true -p:DebugType=none -o .\src-tauri\libs\
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+        shell: pwsh
+
+      - name: Upload built .NET libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-libs
+          path: src-tauri/libs/
+          retention-days: 1
+
+      - name: Record dotnet build summary
+        shell: pwsh
+        run: |
+          $usedCache = "${{ steps.cache-dotnet.outputs.cache-hit }}" -eq 'true' -and "${{ github.event.inputs.force_dotnet_build }}" -ne 'true'
+          $source = if ($usedCache) { 'cache' } else { 'fresh build' }
+          "## .NET build`nSteamUtility.exe: $source" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+  # Agent-mode-only daemon build for Linux (libs/SteamUtility.csproj excludes Cli/**/Steamworks.NET
+  # for any RuntimeIdentifier != win-x64), once per architecture. Runs on plain ubuntu-latest, not
+  # the pinned older base build_linux_bundle uses below - a self-contained .NET publish bundles its
+  # own portable runtime, unlike the native Rust/GTK build, which needs the oldest-supported base
+  # to avoid raising the binary's minimum glibc requirement. The arm64 publish is cross-compiled
+  # from this x64 runner: unlike osx-arm64 (published on a Mac so the apphost gets signed), a
+  # linux-arm64 publish needs nothing from an arm64 host.
+  build_dotnet_libs_linux:
+    name: build_dotnet_libs_linux (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    needs: [fetch_previous_version, validate_version]
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup NuGet cache
+        id: cache-msbuild
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET cache
+        id: cache-dotnet
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/libs/
+          key: ${{ runner.os }}-dotnet-linux-${{ matrix.arch }}-${{ hashFiles('libs/**/*.cs', 'libs/**/*.csproj', '.github/workflows/release.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-dotnet-linux-${{ matrix.arch }}-
+
+      - name: Build SteamUtility (daemon-only)
+        if: steps.cache-dotnet.outputs.cache-hit != 'true' || github.event.inputs.force_dotnet_build == 'true'
+        # No .exe extension on Linux - steam_utility_exe.rs::locate() branches on #[cfg(windows)]
+        # for this. PublishSingleFile=false to match build_dotnet_libs' Windows job (#1953) - that
+        # switch was to dodge SecureAge's VirusTotal false-positive flag on a self-extracting
+        # single-file bundle, confirmed there for the .exe specifically, not independently
+        # reproduced here for the Linux ELF equivalent - but there's no reason to leave this
+        # artifact on the one publish mode already proven to trip AV heuristics on the other
+        # platform when matching costs nothing (SteamUtility.csproj's RemoveDiagnosticOnlyPublishFiles
+        # target already handles multi-file cleanup for any RID).
+        run: |
+          set -euo pipefail
+          dotnet publish ./libs/SteamUtility/SteamUtility.csproj -c Release -r linux-${{ matrix.arch }} --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=true -p:DebugType=none -o ./src-tauri/libs/
+
+      - name: Upload built .NET libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-libs-linux-${{ matrix.arch }}
+          path: src-tauri/libs/
+          retention-days: 1
+
+      - name: Record dotnet build summary
+        run: |
+          if [ "${{ steps.cache-dotnet.outputs.cache-hit }}" = "true" ] && [ "${{ github.event.inputs.force_dotnet_build }}" != "true" ]; then
+            SOURCE="cache"
+          else
+            SOURCE="fresh build"
+          fi
+          echo "## .NET build (Linux ${{ matrix.arch }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "SteamUtility: $SOURCE" >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds the Windows NSIS installer + portable zip. Deliberately independent of
+  # build_linux_bundle (needs only build_dotnet_libs/prepare, not the Linux job) so both platform
+  # builds run concurrently - neither touches git or the GitHub release directly anymore; both just
+  # build and upload a bundle artifact for `publish` to pick up once both platforms are confirmed
+  # green.
+  build_windows_bundle:
+    needs: [build_dotnet_libs, prepare]
+    # Same skip condition as build_dotnet_libs above.
+    if: github.event.inputs.dry_run != 'true' || github.event.inputs.dry_run_skip_windows != 'true'
+    timeout-minutes: 30
+    runs-on: windows-latest
+    permissions:
+      actions: write # delete this job's own dotnet-libs artifact in the cleanup step
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply version-bumped files
+        uses: actions/download-artifact@v4
+        with:
+          name: version-files
+          path: .
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 11.17.0
+
+      - name: Get pnpm store directory
+        id: pnpm-store-path
+        # pnpm's real store path is OS/version-dependent (not the old ~/.pnpm-store default) -
+        # query it instead of hardcoding a guess, per pnpm's own CI docs.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $storePath = pnpm store path
+          if ($LASTEXITCODE -ne 0) { throw "pnpm store path failed with exit code $LASTEXITCODE" }
+          "store-path=$storePath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup pnpm cache
+        id: cache-pnpm
+        # Only pnpm's real store dir (queried above) is cached, never node_modules - its
+        # symlink-heavy layout doesn't reliably survive a Windows tar cache round-trip.
+        if: github.event.inputs.force_pnpm_install != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store-path.outputs.store-path }}
+          key: ${{ runner.OS }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.OS }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}-
+
+      - name: Install dependencies (pnpm)
+        # Always runs - node_modules is never cached (see above), so this recreates it every run.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw "pnpm install failed with exit code $LASTEXITCODE" }
+
+      - name: Setup Next.js cache
+        id: cache-nextjs
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.OS }}-nextjs-${{ hashFiles('**.[jt]sx', '**.[jt]s', 'package.json') }}
+          restore-keys: |
+            ${{ runner.OS }}-nextjs-
+
+      - name: Clean Next.js cache
+        if: steps.cache-nextjs.outputs.cache-hit != 'true' || github.event.inputs.force_nextjs_build == 'true'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path ".next") {
+            Remove-Item -Recurse -Force .next
+            Write-Host "Next.js cache cleared"
+          } else {
+            Write-Host "No Next.js cache found"
+          }
+        shell: pwsh
+
+      - name: Setup Rust cache
+        id: cache-rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Clean Cargo artifacts
+        if: steps.cache-rust.outputs.cache-hit != 'true' || github.event.inputs.force_cargo_clean == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo clean
+          if ($LASTEXITCODE -ne 0) { throw "cargo clean failed with exit code $LASTEXITCODE" }
+        working-directory: ./src-tauri
+
+      - name: Create .env file
+        run: |
+          echo "KEY=${{ secrets.KEY }}" > .env
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+
+      - name: Download built .NET libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: dotnet-libs
+          path: src-tauri/libs/
+
+      - name: Build and package Tauri app
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:NEXT_TELEMETRY_DISABLED = "1"
+          $env:TAURI_CI = "1"
+          pnpm tauri build
+          if ($LASTEXITCODE -ne 0) { throw "pnpm tauri build failed with exit code $LASTEXITCODE" }
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: pwsh
+
+      - name: Rename bundle for release
+        # Tauri's own names don't say which OS a file is for. Renaming happens before latest.json is
+        # written, and the installer is signed again, because the signature's trusted comment holds the
+        # file name (checked by scripts/verify-latest-json.mjs). Scoop, winget and others download these
+        # files by exact name, so changing a name again breaks their updates until each one is fixed.
+        shell: pwsh
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nsisDir = "./src-tauri/target/release/bundle/nsis"
+          $renamed = "Steam Game Idler_${env:VERSION}_Windows_x64-setup.exe"
+          Move-Item "$nsisDir/Steam Game Idler_${env:VERSION}_x64-setup.exe" "$nsisDir/$renamed" -Force
+          Remove-Item "$nsisDir/*.sig" -Force
+          pnpm tauri signer sign --app-version $env:VERSION "$((Resolve-Path $nsisDir).Path)/$renamed"
+          if ($LASTEXITCODE -ne 0) { throw "Signing the renamed installer failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path "$nsisDir/$renamed.sig")) { throw "No signature was created for $renamed" }
+
+      - name: Record build artifacts summary
+        shell: pwsh
+        run: |
+          $bundleDir = "./src-tauri/target/release/bundle/nsis"
+          $produced = if (Test-Path $bundleDir) { Get-ChildItem $bundleDir -File | ForEach-Object { $_.Name } } else { @() }
+          $lines = @("## Tauri bundle output")
+          if ($produced.Count -eq 0) {
+            $lines += "No files found in $bundleDir"
+          } else {
+            $lines += $produced | ForEach-Object { "- $_" }
+          }
+          $lines -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Update latest.json with signature
+        shell: pwsh
+        # latest.json's signature is what the Tauri updater verifies against on every existing
+        # install - if this python invocation throws (e.g. the .sig file is missing because the
+        # build silently failed earlier) and the exit code goes unchecked, this step would report
+        # green while shipping a stale/wrong signature. Only this job's own windows-x86_64 entry is
+        # written here - `publish` merges this with the Linux job's entry into the single latest.json
+        # that actually gets committed, and sets `major` itself (once, not once per platform).
+        run: |
+          python -c "
+          import json
+
+          artifact_name = 'Steam Game Idler_${{ github.event.inputs.version }}_Windows_x64-setup.exe'
+          nsis_signature_path = f'./src-tauri/target/release/bundle/nsis/{artifact_name}.sig'
+          latest_json_path = './latest.json'
+
+          with open(nsis_signature_path, 'r') as sig_file:
+              new_signature = sig_file.read().strip()
+
+          with open(latest_json_path, 'r') as json_file:
+              latest_json = json.load(json_file)
+
+          # GitHub replaces spaces with dots in a release asset's download URL
+          url = 'https://github.com/${{ github.repository }}/releases/download/${{ github.event.inputs.version }}/' + artifact_name.replace(' ', '.')
+          latest_json['platforms']['windows-x86_64'] = {'signature': new_signature, 'url': url}
+
+          with open(latest_json_path, 'w') as json_file:
+              json.dump(latest_json, json_file, indent=2)
+
+          print('Updated latest.json with new signature')
+          "
+          if ($LASTEXITCODE -ne 0) { throw "Updating latest.json signature failed with exit code $LASTEXITCODE" }
+
+      - name: Prepare portable executable
+        run: |
+          # Stop on the first Copy-Item/etc failure - these are non-terminating by default, so
+          # without this a missing source file (e.g. from an earlier silently-failed build step)
+          # would print an error and keep going, packaging a broken/partial portable zip instead
+          # of failing the workflow.
+          $ErrorActionPreference = 'Stop'
+
+          # Create portable package directory
+          $portableDir = "./portable-package"
+          New-Item -ItemType Directory -Force -Path $portableDir
+
+          # Copy the executable with the correct name
+          Copy-Item "./src-tauri/target/release/Steam Game Idler.exe" -Destination "$portableDir/Steam Game Idler.exe"
+
+          # Copy the libs folder
+          Copy-Item "./src-tauri/libs" -Destination "$portableDir/libs" -Recurse -Force
+
+          # Copy the LICENSE file
+          Copy-Item "./LICENSE" -Destination "$portableDir/LICENSE" -Force
+
+          # Copy the third-party notices file (mirrors tauri.conf.json's bundle.resources, which
+          # only applies to the NSIS installer - the portable zip is staged manually here so it
+          # needs the same file copied explicitly).
+          Copy-Item "./src-tauri/THIRD-PARTY-NOTICES.md" -Destination "$portableDir/THIRD-PARTY-NOTICES.md" -Force
+
+          # Create the portable zip
+          Compress-Archive -Path "$portableDir/*" -DestinationPath "./src-tauri/target/release/Steam Game Idler_${{ github.event.inputs.version }}_Windows_x64-portable.zip" -Force
+
+          # Clean up temporary directory
+          Remove-Item -Recurse -Force $portableDir
+        shell: pwsh
+
+      - name: Stage bundle for publish
+        # Collects everything `publish` needs from this platform into one directory: the bundle
+        # files themselves, this job's windows-x86_64-only latest.json (for publish to merge), and
+        # the Cargo.lock this job's `cargo`/`pnpm tauri build` regenerated against the bumped
+        # Cargo.toml (publish restores this into its own checkout before opening the version-bump
+        # PR, since Cargo.lock is never hand-edited - only ever a build byproduct, same as today).
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path ./dist-windows | Out-Null
+          Copy-Item "./src-tauri/target/release/bundle/nsis/Steam Game Idler_${{ github.event.inputs.version }}_Windows_x64-setup.exe" -Destination ./dist-windows/
+          Copy-Item "./src-tauri/target/release/Steam Game Idler_${{ github.event.inputs.version }}_Windows_x64-portable.zip" -Destination ./dist-windows/
+          Copy-Item ./latest.json -Destination ./dist-windows/
+          Copy-Item ./src-tauri/Cargo.lock -Destination ./dist-windows/
+
+      - name: Upload windows-bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-bundle
+          retention-days: 1
+          path: ./dist-windows/*
+
+      - name: Cleanup artifacts
+        if: always()
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: dotnet-libs
+
+  # Builds the Linux AppImage/deb/rpm bundle, once per architecture (x64 and arm64), and uploads
+  # each as an artifact for `publish` to attach to the same GitHub release build_windows_bundle's
+  # output goes into. Deliberately independent of build_windows_bundle (needs only
+  # build_dotnet_libs_linux/prepare) so the platform builds run concurrently instead of one waiting
+  # on the other - no platform job touches git/the GitHub release directly; that's all consolidated
+  # into `publish`, which only runs once every platform build is confirmed green.
+  #
+  # Each architecture builds natively on its own runner (ubuntu-22.04 / ubuntu-22.04-arm) rather
+  # than cross-compiling: the Rust/GTK build links against the host's system libraries, and
+  # linuxdeploy bundles the host's own libraries into the AppImage.
+  #
+  # runs-on: ubuntu-22.04, NOT ubuntu-latest and NOT a `container:` image - a pinned, specific-version
+  # GitHub-hosted runner is the oldest still-current base with WebKitGTK 4.1 available directly from
+  # apt (Tauri's own documented recommendation - building against a newer glibc/webkit2gtk than a
+  # user's system has raises the compiled binary's minimum required version and it refuses to launch
+  # on anything older). A real VM/native runner also sidesteps the FUSE-in-a-container problems the
+  # AppImage tooling (linuxdeploy) is known to hit under Docker.
+  build_linux_bundle:
+    name: build_linux_bundle (${{ matrix.arch }})
+    needs: [build_dotnet_libs_linux, prepare]
+    timeout-minutes: 30
+    strategy:
+      # One architecture failing (e.g. a snapshot.ubuntu.com hiccup below) shouldn't cancel the
+      # other mid-build - `publish` still requires both either way.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-22.04
+            platform: linux-x86_64
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+            platform: linux-aarch64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      actions: write # delete this job's own dotnet-libs-linux artifact in the cleanup step
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply version-bumped files
+        uses: actions/download-artifact@v4
+        with:
+          name: version-files
+          path: .
+
+      - name: Install Linux system dependencies
+        # webkit2gtk/javascriptcoregtk are pinned to 2.44.3-0ubuntu0.22.04.1. Originally added for an
+        # EGL_BAD_PARAMETER crash on Wayland attributed to WebKitGTK (bugs.webkit.org #297921), and a
+        # July 2026 attempt at 2.50.4 hit that crash plus a GIO-module symbol mismatch. VM testing in
+        # Oct 2026 showed both were caused by the old Tauri CLI's AppImage packaging (bundled jammy
+        # libwayland-client against a newer host Mesa; GIO modules without GIO_MODULE_DIR), fixed in
+        # @tauri-apps/cli 2.12+ - an unpinned 2.50.4 AppImage built with it ran cleanly.
+        #
+        # Kept anyway: the AppImage now runs on the host's own WebKitGTK whenever one is installed
+        # (main.rs's appimage_prefer_system_libraries), so this bundled copy is only the fallback,
+        # and the fallback measured equally slow on 2.44.3 and 2.50.4 - unpinning gains nothing.
+        # jammy never got 2.52+ (the first version measured smooth), so no 22.04 build can be fast.
+        #
+        # Ubuntu's live jammy-updates/jammy-security archives only keep the *current*
+        # security-patched version downloadable, not superseded historical ones, so the pinned
+        # version has to come from snapshot.ubuntu.com (Canonical's dated-archive-snapshot service)
+        # rather than a plain apt-cache lookup. Pinned to the 2024-10-01 snapshot, which predates
+        # the first broken version (2.46.1, published 2024-10-22). libwebkit2gtk-4.1-* lives in
+        # `universe`, libjavascriptcoregtk-4.1-* lives in `main` - both components are needed on
+        # the source line below. Both `-dev` packages also hard-depend on a matching-version
+        # `gir1.2-*` introspection package that apt won't auto-resolve on its own, so those are
+        # requested explicitly too. The snapshot source is removed again immediately after use so
+        # it can't affect any other package installed later in this job. The same source line works
+        # on the arm64 runner: unlike the live archive (arm64 lives on ports.ubuntu.com), the
+        # snapshot service serves every architecture from this one URL.
+        #
+        # snapshot.ubuntu.com has been observed intermittently 500ing on individual index/pool
+        # fetches (confirmed twice in a row on 2026-07-23/24, from two different backend IPs -
+        # consistent with a subset of nodes in its backend pool being unhealthy rather than the
+        # snapshot itself being gone). retry() re-runs a whole failed apt invocation with backoff;
+        # Acquire::Retries lets apt itself retry an individual download within one invocation. Together
+        # these let the job self-heal through that kind of transient failure instead of needing a
+        # manual "Re-run failed jobs" every time.
+        run: |
+          set -euo pipefail
+
+          retry() {
+            local attempt=1
+            local max_attempts=5
+            local delay=15
+            until "$@"; do
+              if (( attempt >= max_attempts )); then
+                echo "::error::Command failed after $max_attempts attempts: $*"
+                return 1
+              fi
+              echo "Attempt $attempt/$max_attempts failed, retrying in ${delay}s..."
+              attempt=$((attempt + 1))
+              sleep "$delay"
+            done
+          }
+
+          APT_OPTS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+
+          retry sudo apt-get "${APT_OPTS[@]}" update
+          WEBKIT_VERSION="2.44.3-0ubuntu0.22.04.1"
+          echo "deb https://snapshot.ubuntu.com/ubuntu/20241001T000000Z/ jammy-updates main universe" | sudo tee /etc/apt/sources.list.d/webkit-snapshot.list
+          retry sudo apt-get "${APT_OPTS[@]}" update
+          retry sudo apt-get "${APT_OPTS[@]}" install -y \
+            libwebkit2gtk-4.1-0="$WEBKIT_VERSION" \
+            libwebkit2gtk-4.1-dev="$WEBKIT_VERSION" \
+            libjavascriptcoregtk-4.1-0="$WEBKIT_VERSION" \
+            libjavascriptcoregtk-4.1-dev="$WEBKIT_VERSION" \
+            gir1.2-webkit2-4.1="$WEBKIT_VERSION" \
+            gir1.2-javascriptcoregtk-4.1="$WEBKIT_VERSION"
+          sudo apt-mark hold \
+            libwebkit2gtk-4.1-0 libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-0 libjavascriptcoregtk-4.1-dev \
+            gir1.2-webkit2-4.1 gir1.2-javascriptcoregtk-4.1
+          sudo rm /etc/apt/sources.list.d/webkit-snapshot.list
+          retry sudo apt-get "${APT_OPTS[@]}" update
+          retry sudo apt-get "${APT_OPTS[@]}" install -y \
+            libsoup-3.0-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libxdo-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            patchelf \
+            xdg-utils \
+            pkg-config
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 11.17.0
+
+      - name: Get pnpm store directory
+        id: pnpm-store-path
+        # pnpm's real store path is OS/version-dependent (not the old ~/.pnpm-store default) -
+        # query it instead of hardcoding a guess, per pnpm's own CI docs.
+        run: |
+          set -euo pipefail
+          echo "store-path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup pnpm cache
+        id: cache-pnpm
+        # Only pnpm's real store dir (queried above) is cached, never node_modules - its
+        # symlink-heavy layout doesn't reliably survive a Windows tar cache round-trip.
+        if: github.event.inputs.force_pnpm_install != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store-path.outputs.store-path }}
+          key: ${{ runner.OS }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.OS }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}-
+
+      - name: Install dependencies (pnpm)
+        # Always runs - node_modules is never cached (see above), so this recreates it every run.
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+
+      - name: Setup Next.js cache
+        id: cache-nextjs
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.OS }}-nextjs-${{ hashFiles('**.[jt]sx', '**.[jt]s', 'package.json') }}
+          restore-keys: |
+            ${{ runner.OS }}-nextjs-
+
+      - name: Clean Next.js cache
+        # Mirrors build_windows_bundle's equivalent Windows step - without this, every Linux
+        # release build did a fully uncached Next.js build from scratch every time (not a
+        # correctness bug, just wasted CI minutes and no respect for force_nextjs_build).
+        if: steps.cache-nextjs.outputs.cache-hit != 'true' || github.event.inputs.force_nextjs_build == 'true'
+        run: |
+          set -euo pipefail
+          if [ -d ".next" ]; then
+            rm -rf .next
+            echo "Next.js cache cleared"
+          else
+            echo "No Next.js cache found"
+          fi
+
+      - name: Setup Rust cache
+        id: cache-rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Clean Cargo artifacts
+        if: steps.cache-rust.outputs.cache-hit != 'true' || github.event.inputs.force_cargo_clean == 'true'
+        run: cargo clean
+        working-directory: ./src-tauri
+
+      - name: Create .env file
+        run: echo "KEY=${{ secrets.KEY }}" > .env
+        working-directory: ${{ github.workspace }}
+
+      - name: Download built .NET libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: dotnet-libs-linux-${{ matrix.arch }}
+          path: src-tauri/libs/
+
+      - name: Make SteamUtility executable
+        # tar/zip artifact upload-download round-trips don't reliably preserve the Unix executable
+        # bit - Program.cs's daemon spawn (steam_utility_exe.rs::locate()) needs +x to run at all.
+        run: chmod +x src-tauri/libs/SteamUtility
+
+      - name: Build and package Tauri app
+        # tauri.conf.json's bundle.targets: "all" produces AppImage + deb + rpm automatically once
+        # running on a Linux host - no separate per-format build invocation needed.
+        run: |
+          set -euo pipefail
+          export NEXT_TELEMETRY_DISABLED=1
+          export TAURI_CI=1
+          pnpm tauri build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Rename bundles for release
+        # Same reasons as build_windows_bundle's step. Only the AppImage is signed again, since
+        # .deb/.rpm installs never auto-update. Each file keeps its format's own architecture name.
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd ./src-tauri/target/release/bundle
+          prefix="Steam Game Idler_${VERSION}_"
+          for file in "appimage/$prefix"*.AppImage "deb/$prefix"*.deb; do
+            mv "$file" "${file%%/*}/${prefix}Linux_${file##*_}"
+          done
+          rpm_prefix="rpm/Steam Game Idler-${VERSION}-1."
+          for file in "$rpm_prefix"*.rpm; do
+            mv "$file" "rpm/${prefix}Linux_${file#"$rpm_prefix"}"
+          done
+
+          rm -f appimage/*.sig
+          # Absolute path: `pnpm tauri` runs from the package root, not this directory.
+          for file in "$PWD/appimage/${prefix}Linux_"*.AppImage; do
+            pnpm tauri signer sign --app-version "$VERSION" "$file"
+            test -s "$file.sig"
+          done
+
+      - name: Record build artifacts summary
+        run: |
+          echo "## Tauri bundle output (Linux ${{ matrix.arch }})" >> "$GITHUB_STEP_SUMMARY"
+          for dir in appimage deb rpm; do
+            bundleDir="./src-tauri/target/release/bundle/$dir"
+            if [ -d "$bundleDir" ]; then
+              find "$bundleDir" -maxdepth 1 -type f -printf '- %f\n' >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "No files found in $bundleDir" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Update latest.json with signature
+        # Mirrors the Windows job's equivalent step, but discovers the updater artifact's actual
+        # filename at runtime instead of assuming one, since Tauri's exact AppImage-bundle naming
+        # convention isn't guaranteed - a hardcoded filename would be a silent latest.json footgun
+        # if it's ever wrong. GitHub replaces literal spaces in an uploaded release asset's
+        # filename with dots in its generated download URL - replicated here to match. Only this
+        # job's own matrix.platform entry is written here - `publish` merges this with the other
+        # jobs' entries into the single latest.json that actually gets committed.
+        run: |
+          set -euo pipefail
+          python3 -c "
+          import glob
+          import json
+          import os
+
+          bundle_dir = './src-tauri/target/release/bundle/appimage'
+          sig_matches = glob.glob(os.path.join(bundle_dir, '*.AppImage.sig'))
+          if len(sig_matches) != 1:
+              raise SystemExit(f'Expected one .AppImage.sig file in {bundle_dir}, found {len(sig_matches)}')
+          sig_path = sig_matches[0]
+          artifact_name = os.path.basename(sig_path)[: -len('.sig')]
+
+          with open(sig_path, 'r') as sig_file:
+              new_signature = sig_file.read().strip()
+
+          latest_json_path = './latest.json'
+          with open(latest_json_path, 'r') as json_file:
+              latest_json = json.load(json_file)
+
+          url = f\"https://github.com/${{ github.repository }}/releases/download/${{ github.event.inputs.version }}/{artifact_name.replace(' ', '.')}\"
+          latest_json['platforms']['${{ matrix.platform }}'] = {'signature': new_signature, 'url': url}
+
+          with open(latest_json_path, 'w') as json_file:
+              json.dump(latest_json, json_file, indent=2)
+
+          print(f'Updated latest.json with ${{ matrix.platform }} entry: {url}')
+          "
+
+      - name: Stage bundle for publish
+        run: |
+          set -euo pipefail
+          mkdir -p ./dist-linux
+          cp ./src-tauri/target/release/bundle/appimage/*.AppImage ./dist-linux/
+          cp ./src-tauri/target/release/bundle/deb/*.deb ./dist-linux/
+          cp ./src-tauri/target/release/bundle/rpm/*.rpm ./dist-linux/
+          # Named per platform because `publish` merges both arches into one dist-linux/
+          cp ./latest.json ./dist-linux/latest-${{ matrix.platform }}.json
+
+      - name: Upload linux-bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-bundle-${{ matrix.arch }}
+          retention-days: 1
+          path: ./dist-linux/*
+
+      - name: Cleanup artifacts
+        if: always()
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: dotnet-libs-linux-${{ matrix.arch }}
+
+  # Builds the macOS (Apple Silicon only) .dmg + updater .app.tar.gz. Agent-mode only, like Linux.
+  # Independent of the other platform jobs, same as build_linux_bundle. SteamUtility is published in
+  # this same job rather than a separate one: the .NET SDK only ad-hoc signs the osx-arm64 apphost
+  # when publishing on macOS, and Apple Silicon refuses to run an unsigned executable at all.
+  # Signing is ad-hoc (tauri.conf.json's signingIdentity "-") - no Apple Developer account, so no
+  # notarization; the docs' install page covers the resulting Gatekeeper prompt.
+  build_macos_bundle:
+    needs: prepare
+    # Intel Macs are several times slower than Apple Silicon ones, which take ~15 minutes
+    timeout-minutes: 120
+    runs-on: ${{ github.event.inputs.mac_runner == 'Apple Silicon' && 'macos-latest' || 'macos-15-intel' }}
+    steps: &macos_steps
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply version-bumped files
+        uses: actions/download-artifact@v4
+        with:
+          name: version-files
+          path: .
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET cache
+        id: cache-dotnet
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/libs/
+          key: ${{ runner.os }}-dotnet-macos-${{ hashFiles('libs/**/*.cs', 'libs/**/*.csproj', '.github/workflows/release.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-dotnet-macos-
+
+      - name: Build SteamUtility (daemon-only)
+        if: steps.cache-dotnet.outputs.cache-hit != 'true' || github.event.inputs.force_dotnet_build == 'true'
+        # Same publish flags as build_dotnet_libs_linux, for osx-arm64 (matches scripts/build-libs.mjs)
+        run: |
+          set -euo pipefail
+          dotnet publish ./libs/SteamUtility/SteamUtility.csproj -c Release -r osx-arm64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=true -p:DebugType=none -o ./src-tauri/libs/
+
+      - name: Make SteamUtility executable
+        # A restored actions/cache tarball keeps the bit, but there's no harm in being sure
+        run: chmod +x src-tauri/libs/SteamUtility
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 11.17.0
+
+      - name: Get pnpm store directory
+        id: pnpm-store-path
+        run: |
+          set -euo pipefail
+          echo "store-path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Setup pnpm cache
+        if: github.event.inputs.force_pnpm_install != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store-path.outputs.store-path }}
+          key: ${{ runner.OS }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.OS }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}-
+
+      - name: Install dependencies (pnpm)
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+
+      - name: Setup Next.js cache
+        id: cache-nextjs
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.OS }}-nextjs-${{ hashFiles('**.[jt]sx', '**.[jt]s', 'package.json') }}
+          restore-keys: |
+            ${{ runner.OS }}-nextjs-
+
+      - name: Clean Next.js cache
+        if: steps.cache-nextjs.outputs.cache-hit != 'true' || github.event.inputs.force_nextjs_build == 'true'
+        run: rm -rf .next
+
+      - name: Setup Rust cache
+        id: cache-rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Clean Cargo artifacts
+        if: steps.cache-rust.outputs.cache-hit != 'true' || github.event.inputs.force_cargo_clean == 'true'
+        run: cargo clean
+        working-directory: ./src-tauri
+
+      - name: Create .env file
+        run: echo "KEY=${{ secrets.KEY }}" > .env
+        working-directory: ${{ github.workspace }}
+
+      - name: Build and package Tauri app
+        # bundle.targets "all" produces the .app + .dmg on a macOS host; createUpdaterArtifacts adds
+        # the signed .app.tar.gz. The DMG script skips its Finder/AppleScript styling when CI is set.
+        # The target is always given, so an Intel Mac builds for Apple Silicon too and the output
+        # path is the same on both.
+        run: |
+          set -euo pipefail
+          export NEXT_TELEMETRY_DISABLED=1
+          export TAURI_CI=1
+          pnpm tauri build --target aarch64-apple-darwin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Check the app is a signed Apple Silicon build
+        # Apple Silicon won't run an unsigned executable, and an Intel one would need Rosetta, so
+        # neither may ship by accident from an Intel Mac.
+        run: |
+          set -euo pipefail
+          app="./src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Steam Game Idler.app"
+          codesign --verify --verbose "$app"
+          utility="$(find "$app" -type f -name SteamUtility)"
+          test -n "$utility"
+          codesign --verify --verbose "$utility"
+          for binary in "$app"/Contents/MacOS/* "$utility"; do
+            archs="$(lipo -archs "$binary")"
+            echo "$binary: $archs"
+            if [ "$archs" != "arm64" ]; then
+              echo "::error::$binary is built for $archs, expected arm64"
+              exit 1
+            fi
+          done
+
+      - name: Record build artifacts summary
+        run: |
+          echo "## Tauri bundle output (macOS)" >> "$GITHUB_STEP_SUMMARY"
+          for dir in macos dmg; do
+            bundleDir="./src-tauri/target/aarch64-apple-darwin/release/bundle/$dir"
+            if [ -d "$bundleDir" ]; then
+              find "$bundleDir" -maxdepth 1 -type f -exec basename {} \; | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "No files found in $bundleDir" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Rename bundles for release
+        # Tauri names the macOS updater archive "Steam Game Idler.app.tar.gz" with no version, so
+        # every release would reuse the same R2 key - which `publish` uploads with a year-long
+        # immutable cache, and before the version-bump PR merges, i.e. while the live manifest's
+        # signature still points at it. Rename it per version/arch like the other platforms' names,
+        # then re-sign so the signature's trusted comment names the file actually shipped (checked by
+        # scripts/verify-latest-json.mjs). Same key and password `tauri build` just signed with.
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd ./src-tauri/target/aarch64-apple-darwin/release/bundle
+          # "Apple-Silicon" rather than "aarch64", which most Mac users wouldn't recognise
+          mv "dmg/Steam Game Idler_${VERSION}_aarch64.dmg" "dmg/Steam Game Idler_${VERSION}_macOS_Apple-Silicon.dmg"
+          cd ./macos
+          versioned="Steam Game Idler_${VERSION}_macOS_Apple-Silicon.app.tar.gz"
+          mv "Steam Game Idler.app.tar.gz" "$versioned"
+          rm -f "Steam Game Idler.app.tar.gz.sig"
+          # Absolute path: `pnpm tauri` runs from the package root, not this directory.
+          pnpm tauri signer sign --app-version "$VERSION" "$PWD/$versioned"
+          test -s "$versioned.sig"
+
+      - name: Update latest.json with signature
+        # Same as build_linux_bundle's step, for this job's own darwin-aarch64 entry
+        run: |
+          set -euo pipefail
+          python3 -c "
+          import glob
+          import json
+          import os
+
+          bundle_dir = './src-tauri/target/aarch64-apple-darwin/release/bundle/macos'
+          sig_matches = glob.glob(os.path.join(bundle_dir, '*.app.tar.gz.sig'))
+          if len(sig_matches) != 1:
+              raise SystemExit(f'Expected one .app.tar.gz.sig file in {bundle_dir}, found {len(sig_matches)}')
+          sig_path = sig_matches[0]
+          artifact_name = os.path.basename(sig_path)[: -len('.sig')]
+
+          with open(sig_path, 'r') as sig_file:
+              new_signature = sig_file.read().strip()
+
+          latest_json_path = './latest.json'
+          with open(latest_json_path, 'r') as json_file:
+              latest_json = json.load(json_file)
+
+          url = f\"https://github.com/${{ github.repository }}/releases/download/${{ github.event.inputs.version }}/{artifact_name.replace(' ', '.')}\"
+          latest_json['platforms']['darwin-aarch64'] = {'signature': new_signature, 'url': url}
+
+          with open(latest_json_path, 'w') as json_file:
+              json.dump(latest_json, json_file, indent=2)
+
+          print(f'Updated latest.json with darwin-aarch64 entry: {url}')
+          "
+
+      - name: Stage bundle for publish
+        run: |
+          set -euo pipefail
+          mkdir -p ./dist-macos
+          cp ./src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg ./dist-macos/
+          cp ./src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz ./dist-macos/
+          cp ./latest.json ./dist-macos/
+
+      - name: Upload macos-bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-bundle
+          retention-days: 1
+          path: ./dist-macos/*
+
+  # Decides whether to try the other kind of Mac. Only GitHub never providing one counts: a real build
+  # failure, or someone cancelling the run, must not start another build that could go on to publish.
+  # Both look the same in `needs.build_macos_bundle.result`, so this reads the reason GitHub gives.
+  check_macos_runner:
+    needs: build_macos_bundle
+    if: always() && needs.build_macos_bundle.result != 'success' && needs.build_macos_bundle.result != 'skipped'
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # find the Mac job in this run
+      checks: read # read its annotations
+    outputs:
+      no_runner: ${{ steps.reason.outputs.no_runner }}
+    steps:
+      - name: Read why the Mac build ended
+        id: reason
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          job_id="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "build_macos_bundle") | .id')"
+          messages="$(gh api "repos/$REPO/check-runs/$job_id/annotations" --jq '.[].message')"
+          echo "$messages"
+          if grep -q "not acquired by Runner" <<< "$messages"; then
+            echo "no_runner=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub had no Mac of the first kind, building on the other kind instead"
+          else
+            echo "no_runner=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The same build on the other kind of Mac. Never runs alongside the first, so both can use the same
+  # artifact name and `publish` doesn't need to know which one built it.
+  build_macos_bundle_fallback:
+    needs: [prepare, check_macos_runner]
+    if: always() && needs.prepare.result == 'success' && needs.check_macos_runner.outputs.no_runner == 'true'
+    timeout-minutes: 120
+    runs-on: ${{ github.event.inputs.mac_runner == 'Apple Silicon' && 'macos-15-intel' || 'macos-latest' }}
+    steps: *macos_steps
+
+  # The only job that mutates git or GitHub release state. Deliberately consolidated here - rather
+  # than split across the two platform jobs, as it used to be - so nothing user-visible (branch
+  # push, PR, GitHub release, Discord ping) can happen until BOTH platform builds are confirmed
+  # green. See the `if:` below: a real failure on either platform skips this job entirely, unlike
+  # before, where the Windows job's PR/release already existed by the time a Linux failure could
+  # even occur. Consolidating the git-mutating steps into one job also means only one job ever
+  # pushes to the version-bump branch or calls action-gh-release, eliminating any possibility of a
+  # race between two jobs writing to the same branch/release concurrently.
+  publish:
+    needs:
+      - fetch_previous_version
+      - prepare
+      - build_windows_bundle
+      - build_linux_bundle
+      - build_macos_bundle
+      - build_macos_bundle_fallback
+    if: |
+      always() &&
+      needs.build_linux_bundle.result == 'success' &&
+      (needs.build_macos_bundle.result == 'success' || needs.build_macos_bundle_fallback.result == 'success') &&
+      (needs.build_windows_bundle.result == 'success' || needs.build_windows_bundle.result == 'skipped')
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version-bump branch commit, create the GitHub release
+      pull-requests: write # open the version-bump PR
+      actions: write # delete the version-files/windows-bundle/linux-bundle/macos-bundle artifacts
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply version-bumped files
+        uses: actions/download-artifact@v4
+        with:
+          name: version-files
+          path: .
+
+      - name: Download windows bundle
+        if: needs.build_windows_bundle.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-bundle
+          path: ./dist-windows
+
+      - name: Download linux bundle
+        uses: actions/download-artifact@v4
+        with:
+          pattern: linux-bundle-{x64,arm64}
+          merge-multiple: true
+          path: ./dist-linux
+
+      - name: Download macos bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-bundle
+          path: ./dist-macos
+
+      - name: Merge platform signatures into latest.json
+        # Each platform job only ever wrote its own platforms.<x>.signature entry into its own copy
+        # of latest.json (see build_windows_bundle's/build_linux_bundle's "Update latest.json with
+        # signature" steps) - this is the one place both get combined into the single latest.json
+        # that actually gets committed/published. `major` is set here, once, instead of being
+        # duplicated per platform.
+        run: |
+          python -c "
+          import json
+          import os
+
+          with open('latest.json', 'r') as f:
+              latest_json = json.load(f)
+
+          if os.path.exists('dist-windows/latest.json'):
+              with open('dist-windows/latest.json', 'r') as f:
+                  windows_latest = json.load(f)
+              latest_json['platforms']['windows-x86_64'] = windows_latest['platforms']['windows-x86_64']
+
+          for platform in ('linux-x86_64', 'linux-aarch64'):
+              with open(f'dist-linux/latest-{platform}.json', 'r') as f:
+                  linux_latest = json.load(f)
+              latest_json['platforms'][platform] = linux_latest['platforms'][platform]
+
+          with open('dist-macos/latest.json', 'r') as f:
+              macos_latest = json.load(f)
+          latest_json['platforms']['darwin-aarch64'] = macos_latest['platforms']['darwin-aarch64']
+
+          is_major = True if '${{ github.event.inputs.is_major }}' == 'true' else False
+          latest_json['major'] = is_major
+
+          with open('latest.json', 'w') as f:
+              json.dump(latest_json, f, indent=2)
+
+          print('Merged platform signatures into latest.json')
+          "
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify built update files
+        # The first gate, before anything goes public: latest.json's shape, the updater key and
+        # endpoints every installed copy has baked in, and each signature against the built file. See
+        # scripts/verify-latest-json.mjs. Runs on dry runs too, so a dry run exercises it for real.
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          WINDOWS_RESULT: ${{ needs.build_windows_bundle.result }}
+        run: |
+          set -euo pipefail
+          dist_args=(--dist linux-x86_64=dist-linux --dist linux-aarch64=dist-linux --dist darwin-aarch64=dist-macos)
+          if [ "$WINDOWS_RESULT" = "success" ]; then
+            dist_args+=(--dist windows-x86_64=dist-windows)
+          elif [ "$DRY_RUN" != "true" ]; then
+            # latest.json's Windows entry would still hold the previous release's signature
+            echo "::error::A real release can't ship without the Windows bundle (result: $WINDOWS_RESULT)"
+            exit 1
+          fi
+          node scripts/verify-latest-json.mjs built --latest latest.json --version "$VERSION" "${dist_args[@]}"
+
+      # China-reachable fallback for the Tauri updater: raw.githubusercontent.com and
+      # objects.githubusercontent.com (release assets) are both confirmed unreliable from mainland
+      # China (real ITDOG testing: ~34%/~21% failure rates, DNS-hijack signature on the former) -
+      # this bucket, already used in production for image assets, tested reliably reachable
+      # instead. tauri.conf.json's `plugins.updater.endpoints` tries GitHub first, falling back to
+      # this bucket only on a non-2xx/timeout - see that file and src/shared/utils/update.ts for
+      # the client side of this. Deliberately hard-fails by default (no error-suppression anywhere
+      # below) rather than silently soft-failing, so a broken upload is never missed - the
+      # `skip_r2_upload` dispatch input above is the explicit, deliberate opt-out for a real
+      # Cloudflare-side outage.
+      #
+      # Only the binaries are uploaded here. Nothing points at them yet, so a failure anywhere in
+      # this job is invisible to users. R2's latest.json and the cleanup of the previous binaries
+      # happen in publish-r2-manifest.yml when the version-bump PR merges, so both update endpoints
+      # go live together.
+      - name: Build R2 latest.json variant
+        id: build_r2_latest
+        # Runs on dry runs too, purely to exercise it - nothing uploads the result there
+        run: node scripts/verify-latest-json.mjs r2-manifest --in latest.json --out latest-r2.json
+
+      - name: Upload updater binaries to Cloudflare R2
+        if: github.event.inputs.dry_run != 'true' && github.event.inputs.skip_r2_upload != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WINDOWS_NAME: ${{ steps.build_r2_latest.outputs.windows_name }}
+          LINUX_NAME: ${{ steps.build_r2_latest.outputs.linux_name }}
+          LINUX_ARM64_NAME: ${{ steps.build_r2_latest.outputs.linux_arm64_name }}
+          MACOS_NAME: ${{ steps.build_r2_latest.outputs.macos_name }}
+        # The binaries get a long, immutable cache, safe since their filenames are version-stamped.
+        # Re-uploading after a failed release is still fine, because the verification below uses its
+        # own cache entry (see scripts/verify-latest-json.mjs) and nothing else fetches them until
+        # the manifest goes live.
+        #
+        # WINDOWS_NAME/LINUX_NAME (dotted, e.g. Steam.Game.Idler_6.6.2_Windows_x64-setup.exe) come
+        # from the committed latest.json's GitHub url, which GitHub itself rewrites space->dot for
+        # release-asset download URLs - that's the right value for the R2 *key* (matches what
+        # latest-r2.json's own url fields point at), but the *local* files staged in dist-windows/
+        # and dist-linux/ still have their real names with literal spaces
+        # (build_windows_bundle's "Stage bundle for publish" step and build_linux_bundle's glob
+        # both keep the space-containing name - only the GitHub URL gets the dots). Glob for the
+        # real local file instead of assuming it matches the dotted name, same reasoning as
+        # build_linux_bundle's own glob-discovery step.
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          windows_files=(./dist-windows/*_x64-setup.exe)
+          linux_files=(./dist-linux/*_amd64.AppImage)
+          linux_arm64_files=(./dist-linux/*_aarch64.AppImage)
+          macos_files=(./dist-macos/*.app.tar.gz)
+
+          if [ "${#windows_files[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one _x64-setup.exe file in dist-windows/, found ${#windows_files[@]}"
+            exit 1
+          fi
+          if [ "${#linux_files[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one _amd64.AppImage file in dist-linux/, found ${#linux_files[@]}"
+            exit 1
+          fi
+          if [ "${#linux_arm64_files[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one _aarch64.AppImage file in dist-linux/, found ${#linux_arm64_files[@]}"
+            exit 1
+          fi
+          if [ "${#macos_files[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one .app.tar.gz file in dist-macos/, found ${#macos_files[@]}"
+            exit 1
+          fi
+
+          npx --yes wrangler r2 object put "steam-game-idler/updater/${WINDOWS_NAME}" \
+            --file="${windows_files[0]}" \
+            --cache-control="public, max-age=31536000, immutable" \
+            --remote
+
+          npx --yes wrangler r2 object put "steam-game-idler/updater/${LINUX_NAME}" \
+            --file="${linux_files[0]}" \
+            --cache-control="public, max-age=31536000, immutable" \
+            --remote
+
+          npx --yes wrangler r2 object put "steam-game-idler/updater/${LINUX_ARM64_NAME}" \
+            --file="${linux_arm64_files[0]}" \
+            --cache-control="public, max-age=31536000, immutable" \
+            --remote
+
+          npx --yes wrangler r2 object put "steam-game-idler/updater/${MACOS_NAME}" \
+            --file="${macos_files[0]}" \
+            --cache-control="public, max-age=31536000, immutable" \
+            --remote
+
+      - name: Restore built Cargo.lock
+        if: needs.build_windows_bundle.result == 'success'
+        run: cp dist-windows/Cargo.lock src-tauri/Cargo.lock
+
+      - name: Upload windows bundle (dry run)
+        if: github.event.inputs.dry_run == 'true' && needs.build_windows_bundle.result == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-bundle-dry-run
+          retention-days: 3
+          path: |
+            dist-windows/*
+            latest.json
+
+      - name: Upload linux bundle (dry run)
+        if: github.event.inputs.dry_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-bundle-dry-run
+          retention-days: 3
+          path: |
+            dist-linux/*
+            latest.json
+
+      - name: Upload macos bundle (dry run)
+        if: github.event.inputs.dry_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-bundle-dry-run
+          retention-days: 3
+          path: |
+            dist-macos/*
+            latest.json
+
+      - name: Verify currently published update files (dry run)
+        # A real release can't be rehearsed, but this proves the download checks work from a GitHub
+        # runner by running them against what's live right now, with no side effects.
+        if: github.event.inputs.dry_run == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/zevnda/steam-game-idler/main/latest.json -o published-github.json
+          curl -fsSL https://cdn-steamgameidler.com/updater/latest.json -o published-r2.json
+          node scripts/verify-latest-json.mjs remote --latest published-github.json
+          node scripts/verify-latest-json.mjs remote --latest published-r2.json
+
+      - name: Generate release notes
+        if: github.event.inputs.dry_run != 'true'
+        id: generate_notes
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { data } = await github.rest.repos.generateReleaseNotes({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: '${{ github.event.inputs.version }}',
+              previous_tag_name: '${{ needs.fetch_previous_version.outputs.previous_version }}'
+            });
+
+            // Remove lines for version bumps, docs, ci, etc
+            let body = data.body;
+            const lines = body.split('\n');
+            const filtered = lines.filter(line => {
+              const trimmed = line.trim();
+              if (trimmed.startsWith('* chore: update changelog')) return false;
+              if (trimmed.startsWith('* chore(version): bump to')) return false;
+              if (trimmed.startsWith('* chore: push notification')) return false;
+              if (trimmed.startsWith('* chore(i18n): pull translations from crowdin')) return false;
+              if (trimmed.startsWith('* chore(ci):')) return false;
+              if (trimmed.startsWith('* ci:')) return false;
+              if (trimmed.startsWith('* docs:')) return false;
+              return true;
+            });
+
+            // GitHub lists assets alphabetically, which puts Windows last, so the notes start with a
+            // table of direct links. Each file is looked up on disk, so a wrong name fails the release
+            // here instead of publishing a dead link.
+            const fs = require('fs');
+            const releaseUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/${{ github.event.inputs.version }}`;
+            const link = (label, dir, ending) => {
+              const matches = fs.readdirSync(dir).filter(name => name.endsWith(ending));
+              if (matches.length !== 1) {
+                throw new Error(`Expected one *${ending} in ${dir}, found ${matches.length}`);
+              }
+              // GitHub replaces spaces with dots in a release asset's download URL
+              return `[${label}](${releaseUrl}/${matches[0].replaceAll(' ', '.')})`;
+            };
+            const linuxLinks = (appImage, deb, rpm) =>
+              [
+                link('AppImage', 'dist-linux', `_Linux_${appImage}.AppImage`),
+                link('.deb', 'dist-linux', `_Linux_${deb}.deb`),
+                link('.rpm', 'dist-linux', `_Linux_${rpm}.rpm`),
+              ].join(' · ');
+            const downloads = [
+              '## Downloads',
+              '',
+              '| Platform | Download |',
+              '| --- | --- |',
+              `| **Windows** | ${link('Installer', 'dist-windows', '_Windows_x64-setup.exe')} · ${link('Portable', 'dist-windows', '_Windows_x64-portable.zip')} |`,
+              `| **macOS** (Apple Silicon) | ${link('.dmg', 'dist-macos', '_macOS_Apple-Silicon.dmg')} |`,
+              `| **Linux** | ${linuxLinks('amd64', 'amd64', 'x86_64')} |`,
+              `| **Linux** (ARM64) | ${linuxLinks('aarch64', 'arm64', 'aarch64')} |`,
+              '',
+              '',
+            ].join('\n');
+
+            const cleanedBody = downloads + filtered.join('\n');
+
+            // Save to file
+            fs.writeFileSync('./release_notes.md', cleanedBody);
+
+            console.log('Generated release notes:');
+            console.log(cleanedBody);
+
+            return cleanedBody;
+
+      - name: Create release
+        id: create_release
+        if: github.event.inputs.dry_run != 'true'
+        uses: softprops/action-gh-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.event.inputs.version }}
+          name: Steam Game Idler v${{ github.event.inputs.version }}
+          body_path: ./release_notes.md
+          # The updater downloads setup.exe, the AppImages and .app.tar.gz from here, so none of those
+          # can be dropped. Their .sig files are left out on purpose: latest.json already carries each
+          # signature, and that is the only place the updater reads them from.
+          files: |
+            ./dist-windows/Steam Game Idler_${{ github.event.inputs.version }}_Windows_x64-setup.exe
+            ./dist-windows/Steam Game Idler_${{ github.event.inputs.version }}_Windows_x64-portable.zip
+            ./dist-linux/*.AppImage
+            ./dist-linux/*.deb
+            ./dist-linux/*.rpm
+            ./dist-macos/*.dmg
+            ./dist-macos/*.app.tar.gz
+
+      - name: Verify published update files
+        # Downloads what users would actually receive from each host, which also catches a url that
+        # doesn't match the uploaded asset's real name. Goes red before the PR exists, so a bad release
+        # has nothing to merge and existing users stay on the current version.
+        if: github.event.inputs.dry_run != 'true'
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          SKIP_R2: ${{ github.event.inputs.skip_r2_upload }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-latest-json.mjs remote --latest latest.json --version "$VERSION"
+          if [ "$SKIP_R2" != "true" ]; then
+            node scripts/verify-latest-json.mjs remote --latest latest-r2.json --version "$VERSION"
+          fi
+
+      - uses: actions/create-github-app-token@v1
+        id: generate-token
+        if: github.event.inputs.dry_run != 'true'
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - name: Create PR for version changes
+        id: create-pr
+        # Skipped on a dry run - main has none of this branch's commits yet, so a PR opened from
+        # here would show the entire branch diff against main (computed at the merge-base), not a
+        # clean version bump.
+        if: github.event.inputs.dry_run != 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.generate-token.outputs.token }}
+          commit-message: "chore(version): bump to ${{ github.event.inputs.version }}"
+          title: "chore(version): bump to ${{ github.event.inputs.version }}"
+          body: |
+            Automated version bump for release [v${{ github.event.inputs.version }}](https://github.com/${{ github.repository }}/releases/tag/${{ github.event.inputs.version }})
+
+            Generated by workflow run [${{ github.run_id }}](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
+            Merging this PR allows the release to be distributed through Tauri Updater for auto-updates
+          branch: "version-bump-${{ github.event.inputs.version }}-${{ github.run_id }}"
+          base: "main"
+          add-paths: |
+            src-tauri/tauri.conf.json
+            latest.json
+            package.json
+            src-tauri/Cargo.toml
+            src-tauri/Cargo.lock
+          sign-commits: true
+
+      - name: Roll back failed release
+        # fetch_previous_version reads the latest GitHub release, while the version files on main only
+        # move when the PR merges. A release left behind with no merged PR would make the next run's
+        # "Update version numbers" step fail, because the two no longer agree. Deleting the release and
+        # its tag puts everything back so the same version can simply be dispatched again. Sits straight
+        # after the PR step so a failure in the artifact cleanup below can't delete a good release.
+        # Also covers a failed "Create release" step, which can leave a release with missing assets.
+        if: |
+          (failure() || cancelled()) &&
+          (steps.create_release.outcome == 'success' ||
+           steps.create_release.outcome == 'failure' ||
+           steps.create_release.outcome == 'cancelled')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release delete "$VERSION" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            echo "::warning::Deleted failed release $VERSION. Fix the problem and dispatch $VERSION again."
+          else
+            echo "No release $VERSION to delete"
+          fi
+
+      - name: Cleanup version-files artifact
+        if: always()
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: version-files
+
+      - name: Cleanup windows-bundle artifact
+        if: always() && needs.build_windows_bundle.result == 'success'
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: windows-bundle
+
+      - name: Cleanup linux-bundle artifact
+        if: always()
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: |
+            linux-bundle-x64
+            linux-bundle-arm64
+
+      - name: Cleanup macos-bundle artifact
+        if: always()
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: macos-bundle
+
+  send_discord_notification:
+    needs: [publish]
+    # Skipped on a dry run - the entire point of dry_run is a real build with none of a real
+    # release's public side effects, and this is the one that pings the official Discord server.
+    # `always()` is needed because GitHub otherwise skips a job when any job further up the chain was
+    # skipped, and build_macos_bundle_fallback is skipped on every normal release. Checking publish's
+    # own result keeps a failed release from pinging Discord about something that doesn't exist.
+    if: always() && needs.publish.result == 'success' && github.event.inputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Posts the changelog as Components V2 panels with the release role ping on the last one.
+      # scripts/discord-changelog.mjs validates every panel before posting any, and fails the step
+      # (with Discord's error body) if the changelog file is missing or a post is rejected
+      - name: Send changelog to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          VERSION: ${{ github.event.inputs.version }}
+        run: node scripts/discord-changelog.mjs --version "$VERSION" --ping
