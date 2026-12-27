@@ -130,6 +130,12 @@ pub fn needs_reduced_motion() -> bool {
     }
 }
 
+/// Exits the application cleanly - used by the titlebar close button and version-policy enforcement.
+#[tauri::command]
+pub fn quit_app(app_handle: tauri::AppHandle) {
+    app_handle.exit(0);
+}
+
 /// Where the running macOS `.app` lives, as far as self-updating is concerned.
 #[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

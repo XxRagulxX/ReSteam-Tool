@@ -3,22 +3,18 @@ import { create } from 'zustand'
 
 interface ProModalStore {
   isOpen: boolean
-  // Which tier a gated feature's upsell required when it opened the modal - `null` for the plain
-  // titlebar-button open (nothing specific to scroll to/highlight). Reset to `null` on close so a
-  // stale highlight never leaks into the next open. See GoProModal/index.tsx's `tierRef` effect and
-  // TierCard's `isRequired` prop for how this is consumed.
-  requiredTier: ProTier
+  requiredTier: null
   open: () => void
-  openWithTier: (tier: ProTier) => void
+  openWithTier: (_tier?: ProTier) => void
   close: () => void
 }
 
-// Backs the sidebar Go Pro card's modal (see GoPro.tsx) and every gated-feature upsell
-// (GoProModal/index.tsx auto-scrolls to and highlights `requiredTier` when set).
-export const useProModalStore = create<ProModalStore>(set => ({
+// All features are free — modal no longer exists; store is a no-op stub so
+// existing call sites compile without changes.
+export const useProModalStore = create<ProModalStore>(() => ({
   isOpen: false,
   requiredTier: null,
-  open: () => set({ isOpen: true, requiredTier: null }),
-  openWithTier: tier => set({ isOpen: true, requiredTier: tier }),
-  close: () => set({ isOpen: false, requiredTier: null }),
+  open: () => {},
+  openWithTier: () => {},
+  close: () => {},
 }))

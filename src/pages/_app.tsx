@@ -12,7 +12,6 @@ import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { FullscreenLoader } from '@/shared/components/FullscreenLoader'
 import { LegacyInstallPrompt } from '@/shared/components/LegacyInstallPrompt'
 import { LinuxResizeHandles } from '@/shared/components/LinuxResizeHandles'
-import { GoProModal } from '@/shared/components/pro/GoProModal'
 import { SplashScreen } from '@/shared/components/SplashScreen'
 import { Titlebar } from '@/shared/components/titlebar/Titlebar'
 import { UpdateLoader } from '@/shared/components/UpdateLoader'
@@ -201,7 +200,6 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
           over FullscreenLoader. `showChangelog` stays set in updateStore, so the modal opens as
           soon as it mounts. */}
       {bootstrapPhase !== 'checking' && <ChangelogModal />}
-      <GoProModal />
       {showOutdatedPrompt && <VersionPolicyDialog variant='outdated' />}
       {/* Waits its turn behind every dialog above, and for this launch's update check - see its
           own doc comment. Not mounted at all while updating (the early return above). */}

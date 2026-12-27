@@ -35,7 +35,6 @@ mod steam_agent;
 mod steam_community;
 mod steam_utility_exe;
 mod steam_web_api;
-mod subscription;
 mod tray;
 mod updater;
 mod zoom;
@@ -53,8 +52,8 @@ pub fn run() {
     // rest of the app's portable-mode file placement (see `platform::cache_dir`). Only `config` is
     // overridden because that's the one directory `tauri-plugin-window-state` reads and nothing else
     // here uses: `local_data` is the WebView2 profile, so a whole-root override would move it and lose
-    // portable users' localStorage (including `licenseKey`). A relative path resolves against the
-    // binary's directory, not the working directory, so it holds when launched from elsewhere.
+    // portable users' localStorage. A relative path resolves against the binary's directory, not the
+    // working directory, so it holds when launched from elsewhere.
     if platform::is_portable() {
         context.config_mut().app.app_directories_override =
             Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
@@ -156,6 +155,7 @@ pub fn run() {
             platform::current_os,
             platform::can_auto_update,
             platform::needs_reduced_motion,
+            platform::quit_app,
             updater::kill_all_steam_utility_processes,
             local_steam::commands::get_users,
             local_steam::commands::get_user_summary,
@@ -234,8 +234,6 @@ pub fn run() {
             achievements::commands::set_all_owned_games_achievements,
             achievements::commands::update_stats,
             achievements::commands::reset_all_stats,
-            subscription::get_device_fingerprint,
-            subscription::quit_app,
             card_farming::commands::get_games_with_drops,
             card_farming::commands::start_farming,
             card_farming::commands::stop_farming,
