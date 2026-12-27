@@ -1,8 +1,6 @@
 import type { TranslationKey } from '@/i18n'
 import type { SettingsTab } from '@/shared/stores/settingsModalStore'
 import type { ComponentType, ReactNode } from 'react'
-import { getVersion } from '@tauri-apps/api/app'
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   TbAdjustments,
@@ -53,7 +51,6 @@ import { InventorySettingsTab } from '@/features/inventory-manager/components/In
 import { useInventorySettings } from '@/features/inventory-manager/hooks/useInventorySettings'
 import { PageBody } from '@/shared/components/dashboard/PageBody'
 import { ModalDragRegion } from '@/shared/components/ModalDragRegion'
-import { SocialButtons } from '@/shared/components/SocialButtons'
 import { useSettingsModalStore } from '@/shared/stores/settingsModalStore'
 import { switchSettingsTab } from '@/shared/utils/pageTransition'
 import { revealTitleIfTruncated } from '@/shared/utils/revealTitleIfTruncated'
@@ -209,16 +206,6 @@ export const SettingsModal = () => {
   const steamCredentials = useSteamCredentialsSettings()
   const freeGames = useFreeGamesSettings()
   const ownership = useAgentOwnershipSettings()
-  const [appVersion, setAppVersion] = useState<string | null>(null)
-
-  // Structural parity with `main`'s sidebar footer (a version string below the tab list).
-  // `getVersion()` is a core `@tauri-apps/api` call (reads tauri.conf.json's `version` field), no
-  // plugin or Rust command needed.
-  useEffect(() => {
-    if (isOpen) {
-      getVersion().then(setAppVersion)
-    }
-  }, [isOpen])
 
   return (
     <Modal isOpen={isOpen} onOpenChange={open => !open && close()}>
@@ -280,16 +267,6 @@ export const SettingsModal = () => {
                       ))}
                     </TabList>
                   </TabListContainer>
-
-                  <div className='shrink-0 pb-4 pt-2'>
-                    <SocialButtons />
-
-                    {appVersion && (
-                      <Typography className='px-5 pt-2 text-center' color='muted' type='body-xs'>
-                        {t('dashboard.settings.footer.version', { version: appVersion })}
-                      </Typography>
-                    )}
-                  </div>
                 </div>
 
                 {/* Scrollable content column - each category is a `SettingsPanel` (breadcrumb, title
