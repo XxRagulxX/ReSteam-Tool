@@ -4,18 +4,15 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { Toast } from '@heroui/react'
 import { useRouter } from 'next/router'
-import Script from 'next/script'
 import { ContextMenu } from '@/shared/components/ContextMenu'
 import { DashboardShell } from '@/shared/components/dashboard/DashboardShell'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { FullscreenLoader } from '@/shared/components/FullscreenLoader'
-import { LegacyInstallPrompt } from '@/shared/components/LegacyInstallPrompt'
 import { LinuxResizeHandles } from '@/shared/components/LinuxResizeHandles'
 import { SplashScreen } from '@/shared/components/SplashScreen'
 import { Titlebar } from '@/shared/components/titlebar/Titlebar'
 import { VersionPolicyDialog } from '@/shared/components/VersionPolicyDialog'
 import { useAppReady } from '@/shared/hooks/useAppReady'
-import { useCheckForUpdates } from '@/shared/hooks/useCheckForUpdates'
 import { useContextMenu } from '@/shared/hooks/useContextMenu'
 import { useGlobalErrorLogging } from '@/shared/hooks/useGlobalErrorLogging'
 import { useLegacyMigrationCleanup } from '@/shared/hooks/useLegacyMigrationCleanup'
@@ -104,7 +101,6 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
   // A later remount (the policy re-check flipping unsupported -> supported) restarts the session
   // check, so the parent's copy resets with it rather than keeping a stale 'idle'.
   useEffect(() => () => onBootstrapPhaseChange('checking'), [onBootstrapPhaseChange])
-  useCheckForUpdates()
   // Same root-level reasoning as above but for zoom - `main` mounts its equivalent unconditionally
   // on `pages/index.tsx`, so the pre-dashboard sign-in screens can be zoomed too, not just
   // `/dashboard/*` (unlike every other shortcut this rewrite has - see `useDashboardShortcuts.ts`'s
@@ -133,23 +129,6 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
 
   return (
     <>
-      {/* Chatway live-chat widget (see HelpDesk.tsx, the only trigger UI for it) - injected
-          unconditionally, same as `main`'s `Layout.tsx`, since the widget's own container/script
-          load state has to exist before any Casual-tier gate is even checked. The second script
-          hides Chatway's own default floating icon on load, matching `main` exactly - `$chatwayOnLoad`
-          is a global callback name Chatway's own script looks for, not one either codebase defines
-          the calling convention for. */}
-      <Script id='chatway' src='https://cdn.chatway.app/widget.js?id=1F2cY0TT2RKh' />
-      <Script id='chatway-hide-icon' strategy='afterInteractive'>
-        {`
-          window.$chatwayOnLoad = function() {
-            if (window.$chatway && typeof window.$chatway.hideChatwayIcon === 'function') {
-              window.$chatway.hideChatwayIcon();
-            }
-          };
-        `}
-      </Script>
-
       {/* Mounted at the root, not inside DashboardShell - pre-dashboard flows (sign-in errors,
           the sign-out redirect) can fire toasts too, not just /dashboard/* routes. HeroUI's
           `toast.*` singleton (imported directly wherever a toast is fired) works from anywhere
@@ -160,7 +139,6 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
       <LinuxResizeHandles />
       <Titlebar minimal={bootstrapPhase === 'checking'} />
       {showOutdatedPrompt && <VersionPolicyDialog variant='outdated' />}
-      {bootstrapPhase !== 'checking' && <LegacyInstallPrompt />}
       {/* The routed page (dashboard or pre-dashboard) is held back until useSessionBootstrap has
           re-validated any persisted session - see that hook's doc comment. App's FullscreenLoader
           covers the window meanwhile. Everything above this (Titlebar, toasts, the Chatway

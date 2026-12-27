@@ -9,10 +9,8 @@ import { useFreeGameNotificationsStore } from '@/shared/stores/freeGameNotificat
 import { useFreeGamesStore } from '@/shared/stores/freeGamesStore'
 import { useGamesListStore } from '@/shared/stores/gamesListStore'
 import { getAccountKey, useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { invoke } from '@/shared/utils/invoke'
 import { sendNativeNotification } from '@/shared/utils/nativeNotification'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 // Manual-refresh action for `FreeGamesPage`'s own refresh button - reuses the exact same
 // `get_free_games` call the watcher's poll below makes, writing into the same `freeGamesStore` so
@@ -75,7 +73,6 @@ function writeSeenAppIds(appIds: Iterable<number>) {
 // signed in (see `useGamesListSync`).
 async function autoRedeemForSignedInAccounts(games: FreeGameEntry[], t: TFunction) {
   if (games.length === 0) return
-  if (!hasGamerAccess(useSubscriptionStore.getState().subscriptionTier)) return
 
   const { entries } = useGamesListStore.getState()
   const accounts = Object.values(useSessionStore.getState().accounts)

@@ -12,12 +12,9 @@ import { useRouter } from 'next/router'
 import { Logo } from '@/shared/components/dashboard/Logo'
 import { GlobalSearchBar } from '@/shared/components/search/GlobalSearchBar'
 import { Notifications } from '@/shared/components/titlebar/Notifications'
-import { UpdateButton } from '@/shared/components/UpdateButton'
 import { useTitlebar } from '@/shared/hooks/useTitlebar'
 import { usePlatformStore } from '@/shared/stores/platformStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
-import { useUpdateStore } from '@/shared/stores/updateStore'
 
 // TEMP (design trial): the sidebar toggle currently lives on the sidebar's own edge instead (see
 // Sidebar.tsx's `SidebarEdgeToggle`). Flip back to `true` (and drop SidebarEdgeToggle) to restore.
@@ -53,37 +50,12 @@ export const Titlebar = ({ minimal = false }: TitlebarProps) => {
   const overArt = !minimal && !isDashboard
   const collapsed = useSidebarStore(state => state.collapsed)
   const hydrated = useSidebarStore(state => state.hydrated)
-  // A paying user's PRO pill beside the brand. `isSubscribed !== null` waits out the subscription
-  // check's first pass (useCheckSubscription, mounted in DashboardShell), so a free user never sees
-  // it flash in from a stale default.
-  const isSubscribed = useSubscriptionStore(state => state.isSubscribed)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const hasPro = isSubscribed !== null && subscriptionTier !== null
-  const forceReducedMotion = usePlatformStore(state => state.forceReducedMotion) === true
   // macOS keeps its native traffic lights (lib.rs's `build_main_window` overlays them on this bar),
   // so the custom window controls are dropped and the left edge leaves room for them instead.
   const isMac = usePlatformStore(state => state.currentOs) === 'macos'
   // the brand slot narrowed to the collapsed sidebar's width - logo only (see the slot below)
-  const brandCollapsed = isDashboard && collapsed
 
-  // Casual or Gamer alike - the rainbow PRO pill every PRO surface shares (globals.css `.pro-pill`).
-  // Beside the wordmark when the sidebar's expanded, just past the logo-only slot when it's
-  // collapsed (both placements below). Draggable like the rest of the brand area.
-  const proPill = (
-    <span
-      className={cn(
-        'pro-pill pro-pill--glow ml-2 shrink-0 text-[10px] font-black tracking-[0.12em]',
-        forceReducedMotion && 'force-reduced-motion',
-      )}
-      data-tauri-drag-region
-    >
-      <span className='pro-pill__inner' data-tauri-drag-region>
-        PRO
-      </span>
-    </span>
-  )
   const toggleSidebar = useSidebarStore(state => state.toggle)
-  const updateAvailable = useUpdateStore(state => state.updateAvailable)
 
   return (
     <div
@@ -143,12 +115,7 @@ export const Titlebar = ({ minimal = false }: TitlebarProps) => {
                   {t('common.appName')}
                 </p>
               )}
-              {hasPro && !brandCollapsed && proPill}
             </div>
-            {/* Collapsed, the brand slot is the sidebar's 64px - only room for the logo - so the pill
-                sits just past it instead, at the edge of the collapsed sidebar column */}
-            {hasPro && brandCollapsed && proPill}
-
             <div className='flex h-14 shrink-0 items-center'>
               {isDashboard && SHOW_TITLEBAR_SIDEBAR_TOGGLE && (
                 <Button
@@ -174,10 +141,9 @@ export const Titlebar = ({ minimal = false }: TitlebarProps) => {
         <div className='flex h-14 shrink-0 items-center justify-end'>
           {!minimal && (
             <>
-              {updateAvailable && <UpdateButton />}
               {isDashboard && <Notifications />}
 
-              {!isMac && (isDashboard || updateAvailable) && <Separator orientation='vertical' />}
+              {!isMac && isDashboard && <Separator orientation='vertical' />}
             </>
           )}
 

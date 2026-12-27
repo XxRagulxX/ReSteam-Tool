@@ -8,9 +8,7 @@ import {
   SteamCookiesConnectPanel,
 } from '@/shared/components/SteamCookiesConnectPanel'
 import { useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { openExternalLink } from '@/shared/utils/links'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 interface SteamCredentialsTabProps {
   isLoading: boolean
@@ -28,11 +26,6 @@ interface SteamCredentialsTabProps {
 // never needs cookies at all (see below).
 export const SteamCredentialsDocsLink = () => {
   const { t } = useTranslation()
-  const account = useSessionStore(state => state.account)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-
-  if (account?.mode === 'agent' && hasGamerAccess(subscriptionTier)) return null
-
   return (
     <Button
       size='sm'
@@ -80,8 +73,6 @@ export const SteamCredentialsTab = ({
 }: SteamCredentialsTabProps) => {
   const { t } = useTranslation()
   const account = useSessionStore(state => state.account)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canUseAutomatic = hasGamerAccess(subscriptionTier)
 
   // Routes SteamCookiesConnectPanel's single `onConnect` callback to whichever action the selected
   // tab actually needs - `undefined` manualCookies means the automatic tab submitted, matching
@@ -123,7 +114,7 @@ export const SteamCredentialsTab = ({
     <div className='flex flex-col gap-5'>
       {/* The panel renders this description itself (with its manual-tab-only second paragraph),
           so it's only rendered here for the note that replaces the panel. */}
-      {account?.mode === 'agent' && canUseAutomatic ? (
+      {account?.mode === 'agent' ? (
         <>
           <Typography color='muted' type='body-sm'>
             {t('dashboard.settings.steamCredentials.description')}

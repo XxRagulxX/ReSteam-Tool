@@ -3,7 +3,6 @@ import { Sidebar } from './Sidebar'
 import { AddAccountModal } from '@/features/account-switcher/components/AddAccountModal'
 import { PlayingElsewhereModal } from '@/features/account-switcher/components/PlayingElsewhereModal'
 import { ReauthModal } from '@/features/account-switcher/components/ReauthModal'
-import { useAgentAccountCapEnforcement } from '@/features/account-switcher/hooks/useAgentAccountCapEnforcement'
 import { AchievementManagerOverlay } from '@/features/achievement-manager/components/AchievementManagerOverlay'
 import { AchievementOrderOverlay } from '@/features/achievement-unlocker/components/AchievementOrderOverlay'
 import { useAchievementUnlockerSync } from '@/features/achievement-unlocker/hooks/useAchievementUnlockerSync'
@@ -24,18 +23,14 @@ import { useAccountSummaries } from '@/shared/hooks/useAccountSummaries'
 import { useAchievementUnlockerConcurrencyGuard } from '@/shared/hooks/useAchievementUnlockerConcurrencyGuard'
 import { useAgentReauthWatcher } from '@/shared/hooks/useAgentReauthWatcher'
 import { useAntiAwayStatus } from '@/shared/hooks/useAntiAwayStatus'
-import { useAutoIdleRotationProGuard } from '@/shared/hooks/useAutoIdleRotationProGuard'
 import { useAutoUpdateGamesListStatus } from '@/shared/hooks/useAutoUpdateGamesListStatus'
-import { useCheckSubscription } from '@/shared/hooks/useCheckSubscription'
 import { useDashboardShortcuts } from '@/shared/hooks/useDashboardShortcuts'
 import { useDisableTooltipsSync } from '@/shared/hooks/useDisableTooltipsSync'
 import { useGlobalSearchShortcut } from '@/shared/hooks/useGlobalSearchShortcut'
 import { usePlayingSessionWatcher } from '@/shared/hooks/usePlayingSessionWatcher'
-import { usePresenceProGuard } from '@/shared/hooks/usePresenceProGuard'
 import { useSortPreferencesSync } from '@/shared/hooks/useSortPreferencesSync'
 import { useSteamCookiesSync } from '@/shared/hooks/useSteamCookiesSync'
 import { useSteamMonitor } from '@/shared/hooks/useSteamMonitor'
-import { useSubscriptionCacheSync } from '@/shared/hooks/useSubscriptionCacheSync'
 
 interface DashboardShellProps {
   children: ReactNode
@@ -56,13 +51,8 @@ export const DashboardShell = ({ children }: DashboardShellProps) => {
   useAutoFarmCards()
   useAchievementUnlockerSync()
   useAutoIdleStartup()
-  useSubscriptionCacheSync()
-  useCheckSubscription()
-  useAgentAccountCapEnforcement()
   useAgentReauthWatcher()
   usePlayingSessionWatcher()
-  usePresenceProGuard()
-  useAutoIdleRotationProGuard()
   useAchievementUnlockerConcurrencyGuard()
   useGlobalSearchShortcut()
   useDashboardShortcuts()

@@ -14,7 +14,8 @@ import { ModalDragRegion } from '@/shared/components/ModalDragRegion'
 import { useAddAccountModalStore } from '@/shared/stores/addAccountModalStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
 import { resolveAccountSummary } from '@/shared/utils/resolveAccountSummary'
-import { GAMER_SANITY_CAP_CONCURRENT_AGENT_ACCOUNTS } from '@/shared/utils/subscriptionAccess'
+
+const GAMER_SANITY_CAP_CONCURRENT_AGENT_ACCOUNTS = 10
 
 type AddAccountPhase = 'landing' | 'agent' | 'local'
 

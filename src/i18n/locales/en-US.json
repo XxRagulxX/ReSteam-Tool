@@ -96,10 +96,6 @@
       "title": "Notice",
       "description": "Steam is closed. Please relaunch Steam to continue."
     },
-    "banner": {
-      "pastDue": "Your PRO subscription is past due. Please update your payment method to avoid losing access.",
-      "manageSubscription": "Manage Subscription"
-    },
     "badges": {
       "beta": "Beta"
     },
@@ -134,19 +130,6 @@
     "downloadUpdate": "Download update",
     "remindLater": "Remind me later"
   },
-  "update": {
-    "downloading": "Downloading update...",
-    "failed": "The update couldn't be completed. Check your internet connection and try again.",
-    "continueWithoutUpdating": "Continue without updating"
-  },
-  "legacyInstall": {
-    "title": "Remove old files?",
-    "description": "Updates no longer need administrator permission. The previous version left some files behind, and Windows will ask for permission one last time to remove them. Nothing that's running will be stopped.",
-    "remove": "Remove",
-    "removed": "Old files removed",
-    "declined": "Old files weren't removed",
-    "failed": "Couldn't remove the old files"
-  },
   "notifications": {
     "markAllRead": "Mark all as read",
     "unread": "Unread",
@@ -177,8 +160,7 @@
     "viewOnGitHub": "View the full release history on GitHub."
   },
   "titlebar": {
-    "closeToTrayNotification": "ReSteam will continue to run in the background",
-    "updateReady": "Update ready"
+    "closeToTrayNotification": "ReSteam will continue to run in the background"
   },
   "tray": {
     "show": "Show",

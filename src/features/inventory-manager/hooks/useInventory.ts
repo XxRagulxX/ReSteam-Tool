@@ -12,11 +12,9 @@ import { errorMessageKey } from '../utils/errorMessageKey'
 import { toast } from '@heroui/react'
 import { useSavedSteamCookies } from '@/shared/hooks/useSavedSteamCookies'
 import { useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { invoke } from '@/shared/utils/invoke'
 import { showErrorToast } from '@/shared/utils/showErrorToast'
 import { clearSavedSteamCookies } from '@/shared/utils/steamCommunitySessionExpired'
-import { canResolveCookiesAutomatically, hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 // Data/actions for the inventory-manager page - fetch/cache/connect, market actions (price lookup,
 // listing, removing listings), and this account's selling-preferences settings. Page-scoped, not
@@ -32,7 +30,6 @@ import { canResolveCookiesAutomatically, hasGamerAccess } from '@/shared/utils/s
 export const useInventory = () => {
   const { t } = useTranslation()
   const account = useSessionStore(state => state.account)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
   const { savedCookies } = useSavedSteamCookies<SteamCookies>()
   const [resolvedSteamId, setResolvedSteamId] = useState<string | null>(null)
   const [items, setItems] = useState<InventoryItem[]>([])
@@ -81,25 +78,11 @@ export const useInventory = () => {
     [t, account],
   )
 
-  // Refuses to let `manualCookies: undefined` reach the backend for a non-gamer account -
-  // `session::resolve` has no Rust-side tier check at all, so without this, any action that reuses
-  // `manualCookiesRef.current` (which is `undefined` both right after a session-expiry reset and
-  // whenever `hasLoaded` came from `get_inventory_cache` alone, without a real connect ever having
-  // run - see this hook's init effect) would silently succeed via automatic derivation for free.
-  // Treated like a dead credential: clear the ref/saved cookies and drop back to the connect panel
-  // (`hasLoaded: false`, discarding whatever cache was showing) rather than proceeding.
   const enforceCookieGate = useCallback(
-    (manualCookies: SteamCookies | undefined) => {
-      if (!account) return false
-      if (canResolveCookiesAutomatically(manualCookies !== undefined, subscriptionTier)) return true
-      manualCookiesRef.current = undefined
-      clearSavedSteamCookies(account)
-      setHasLoaded(false)
-      setItems([])
-      setHasVerifiedConnection(false)
-      return false
+    (_manualCookies: SteamCookies | undefined) => {
+      return !!account
     },
-    [account, subscriptionTier],
+    [account],
   )
 
   // The actual "safe to show inventory content" gate `InventoryManagerPage` renders on - `hasLoaded`
@@ -123,8 +106,7 @@ export const useInventory = () => {
   // Using the wrong predicate here left exactly that account shape (gamer-tier, CLI/local mode, no
   // saved cookies) stuck showing yesterday's cached inventory forever, even across an app restart,
   // since nothing ever ran the real re-check this gate assumed was coming.
-  const willAutoVerifyInBackground =
-    (account?.mode === 'agent' && hasGamerAccess(subscriptionTier)) || !!savedCookies
+  const willAutoVerifyInBackground = account?.mode === 'agent' || !!savedCookies
   const canAccessInventory = hasLoaded && (hasVerifiedConnection || willAutoVerifyInBackground)
 
   // Re-reads just the settings half of init() - exposed as `refreshSettings` so this page's own
