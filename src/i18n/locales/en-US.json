@@ -1254,5 +1254,15 @@
         "generic": "Something went wrong updating settings. Please try again. ({{code}})"
       }
     }
+  },
+  "proMode": {
+    "tier": {
+      "gamer": {
+        "name": "Gamer"
+      },
+      "casual": {
+        "name": "Casual"
+      }
+    }
   }
 }

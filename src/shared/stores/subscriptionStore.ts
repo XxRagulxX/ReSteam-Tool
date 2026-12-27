@@ -35,5 +35,5 @@ export const useSubscriptionStore = create<SubscriptionStore>(set => ({
 
 // All features are free — always returns gamer tier.
 export const peekCachedSubscriptionTier = () => {
-  return 'gamer'
+  return 'gamer' as ProTier
 }
