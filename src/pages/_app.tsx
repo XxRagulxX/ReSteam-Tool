@@ -14,7 +14,6 @@ import { LegacyInstallPrompt } from '@/shared/components/LegacyInstallPrompt'
 import { LinuxResizeHandles } from '@/shared/components/LinuxResizeHandles'
 import { SplashScreen } from '@/shared/components/SplashScreen'
 import { Titlebar } from '@/shared/components/titlebar/Titlebar'
-import { UpdateLoader } from '@/shared/components/UpdateLoader'
 import { VersionPolicyDialog } from '@/shared/components/VersionPolicyDialog'
 import { useAppReady } from '@/shared/hooks/useAppReady'
 import { useCheckForUpdates } from '@/shared/hooks/useCheckForUpdates'
@@ -26,7 +25,6 @@ import { useSessionBootstrap } from '@/shared/hooks/useSessionBootstrap'
 import { useTraySync } from '@/shared/hooks/useTraySync'
 import { useVersionPolicy } from '@/shared/hooks/useVersionPolicy'
 import { useZoomControls } from '@/shared/hooks/useZoomControls'
-import { useUpdateStore } from '@/shared/stores/updateStore'
 import { useVersionPolicyStore } from '@/shared/stores/versionPolicyStore'
 import { useFont } from '@/shared/theme/useFont'
 import { useTheme } from '@/shared/theme/useTheme'
@@ -41,7 +39,6 @@ const App = (props: AppProps) => {
   useAppReady()
   useGlobalErrorLogging()
   const versionStatus = useVersionPolicy()
-  const isUpdating = useUpdateStore(state => state.isUpdating)
   // AppContent's session check, reported up so the one launch loader below can cover it too.
   const [bootstrapPhase, setBootstrapPhase] = useState<BootstrapPhase>('checking')
 
@@ -58,20 +55,8 @@ const App = (props: AppProps) => {
       <>
         <LinuxResizeHandles />
         <Titlebar minimal />
-        {/* "Install update" hands off to the normal performUpdate flow, which flips isUpdating -
-            mirrors AppContent's own UpdateLoader early return below. */}
-        {isUpdating ? (
-          <UpdateLoader />
-        ) : (
-          <>
-            {/* The window is transparent (tauri.conf.json) and no routed page is mounted to paint
-                a background, so without this the desktop shows through behind the dialog. Same
-                splash the launch loader just showed, so the loader hands off without a jump;
-                `z-0` drops it below the dialog's overlay (SplashScreen defaults to z-9998). */}
-            <SplashScreen className='z-0'>{null}</SplashScreen>
-            <VersionPolicyDialog variant='unsupported' />
-          </>
-        )}
+        <SplashScreen className='z-0'>{null}</SplashScreen>
+        <VersionPolicyDialog variant='unsupported' />
       </>
     )
   } else {
@@ -89,7 +74,7 @@ const App = (props: AppProps) => {
       <FullscreenLoader
         visible={
           versionStatus === 'checking' ||
-          (versionStatus !== 'unsupported' && bootstrapPhase === 'checking' && !isUpdating)
+          (versionStatus !== 'unsupported' && bootstrapPhase === 'checking')
         }
       />
     </>
@@ -120,10 +105,6 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
   // A later remount (the policy re-check flipping unsupported -> supported) restarts the session
   // check, so the parent's copy resets with it rather than keeping a stale 'idle'.
   useEffect(() => () => onBootstrapPhaseChange('checking'), [onBootstrapPhaseChange])
-  // Mounted here rather than in pages/index.tsx so it keeps running (and can still show
-  // UpdateLoader) regardless of which route the user is currently on - a signed-in user parked on
-  // /dashboard/* for hours must still get a silent major/first-check update, not just users still
-  // sitting on the pre-sign-in screen.
   useCheckForUpdates()
   // Same root-level reasoning as above but for zoom - `main` mounts its equivalent unconditionally
   // on `pages/index.tsx`, so the pre-dashboard sign-in screens can be zoomed too, not just
@@ -147,25 +128,9 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
   // chosen language even while parked on a pre-dashboard sign-in screen. See useTraySync.ts's own
   // doc comment for why the sync has to be pushed from the frontend at all.
   useTraySync()
-  const isUpdating = useUpdateStore(state => state.isUpdating)
   const showOutdatedPrompt = useVersionPolicyStore(
     state => state.status === 'outdated' && !state.outdatedDismissed,
   )
-
-  if (isUpdating) {
-    // Titlebar still mounts here (unlike the plain `<UpdateLoader />` this used to early-return),
-    // in its minimal (window-controls-only) mode - see Titlebar's `minimal` prop doc comment for
-    // why a full-viewport SplashScreen instance needs the titlebar rendered above it rather than
-    // hidden entirely. Everything else this early return already skipped (scripts, toasts, modals,
-    // the routed page) stays skipped - none of it is meaningful mid-update.
-    return (
-      <>
-        <LinuxResizeHandles />
-        <Titlebar minimal />
-        <UpdateLoader />
-      </>
-    )
-  }
 
   return (
     <>
@@ -195,14 +160,8 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
       <ContextMenu />
       <LinuxResizeHandles />
       <Titlebar minimal={bootstrapPhase === 'checking'} />
-      {/* Held back until the session check finishes: the post-update changelog flag is set on
-          AppContent's first mount (see useCheckForUpdates), which would otherwise open the modal
-          over FullscreenLoader. `showChangelog` stays set in updateStore, so the modal opens as
-          soon as it mounts. */}
       {bootstrapPhase !== 'checking' && <ChangelogModal />}
       {showOutdatedPrompt && <VersionPolicyDialog variant='outdated' />}
-      {/* Waits its turn behind every dialog above, and for this launch's update check - see its
-          own doc comment. Not mounted at all while updating (the early return above). */}
       {bootstrapPhase !== 'checking' && <LegacyInstallPrompt />}
       {/* The routed page (dashboard or pre-dashboard) is held back until useSessionBootstrap has
           re-validated any persisted session - see that hook's doc comment. App's FullscreenLoader

@@ -36,7 +36,6 @@ mod steam_community;
 mod steam_utility_exe;
 mod steam_web_api;
 mod tray;
-mod updater;
 mod zoom;
 
 /// The elevated old-install cleanup, dispatched by `main()` before Tauri starts - see
@@ -96,7 +95,6 @@ pub fn run() {
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -115,7 +113,6 @@ pub fn run() {
         .manage(achievement_unlocker::AchievementUnlockerManager::new())
         .manage(achievements::library_run::LibraryRunRegistry::new())
         .manage(local_steam::commands::SteamStatusMonitor::new())
-        .manage(tray::TrayStrings::default())
         .setup(|app| {
             let log_guard = logging::init(app.handle())?;
             app.manage(log_guard);
@@ -156,7 +153,6 @@ pub fn run() {
             platform::can_auto_update,
             platform::needs_reduced_motion,
             platform::quit_app,
-            updater::kill_all_steam_utility_processes,
             local_steam::commands::get_users,
             local_steam::commands::get_user_summary,
             local_steam::commands::get_user_summary_cache,
@@ -322,16 +318,22 @@ pub fn run() {
             // mirrors `main`'s `RunEvent::Exit => kill_tracked_processes_blocking()`.
             if let tauri::RunEvent::Exit = event {
                 tauri::async_runtime::block_on(async {
-                    if let Err(err) = updater::kill_all_steam_utility_processes(
-                        app_handle.state(),
-                        app_handle.state(),
-                        app_handle.state(),
-                        app_handle.state(),
-                    )
-                    .await
-                    {
-                        tracing::warn!(?err, "exit: failed to kill SteamUtility.exe processes");
-                    }
+                    app_handle
+                        .state::<crate::steam_agent::AgentManager>()
+                        .kill_all()
+                        .await;
+                    app_handle
+                        .state::<crate::idling::IdlingManager>()
+                        .kill_all()
+                        .await;
+                    app_handle
+                        .state::<crate::idling::claims::IdleClaimsRegistry>()
+                        .clear()
+                        .await;
+                    app_handle
+                        .state::<crate::auto_idle::rotation::AutoIdleRuntime>()
+                        .deactivate_all()
+                        .await;
                 });
             }
         });
