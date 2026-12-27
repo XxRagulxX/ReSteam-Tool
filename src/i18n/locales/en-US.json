@@ -131,7 +131,6 @@
       "description": "This version of ReSteam is no longer supported. Update to the latest version to continue using the app."
     },
     "currentVersion": "Your version: {{version}}",
-    "installUpdate": "Install update",
     "downloadUpdate": "Download update",
     "remindLater": "Remind me later"
   },
@@ -175,11 +174,10 @@
     "changelog": "Changelog"
   },
   "changelog": {
-    "star": "Star on GitHub"
+    "viewOnGitHub": "View the full release history on GitHub."
   },
   "titlebar": {
     "closeToTrayNotification": "ReSteam will continue to run in the background",
-    "helpDesk": "Help Desk",
     "updateReady": "Update ready"
   },
   "tray": {
@@ -1022,31 +1020,7 @@
         "language": {
           "label": "Language",
           "description": "Choose the app's display language.",
-          "helpTranslate": "Help translate SGI",
           "english": "English"
-        }
-      },
-      "subscription": {
-        "title": "Subscription",
-        "status": {
-          "title": "Subscription status",
-          "description": "Your current plan and billing details.",
-          "inactive": "Inactive",
-          "renewsOn": "Renews on {{date}}",
-          "cancelsOn": "Cancels on {{date}}",
-          "manage": "Manage subscription",
-          "upgrade": "Upgrade"
-        },
-        "licenseKey": {
-          "title": "License key",
-          "description": "Activate a license key to unlock Pro features on this device.",
-          "placeholder": "Enter your license key",
-          "activate": "Activate",
-          "copied": "License key copied"
-        },
-        "transfer": {
-          "title": "Transfer this license key?",
-          "description": "This license key is already active on another device. Activating it here will deactivate it there."
         }
       },
       "customization": {
@@ -1244,8 +1218,7 @@
         }
       },
       "footer": {
-        "version": "ReSteam v{{version}}",
-        "github": "View source on GitHub"
+        "version": "ReSteam v{{version}}"
       },
       "errors": {
         "title": "Couldn't load settings",

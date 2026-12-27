@@ -4,7 +4,6 @@ import { create } from 'zustand'
 // pending placeholder in SettingsModal.tsx until their underlying feature exists.
 export type SettingsTab =
   | 'general'
-  | 'subscription'
   | 'customization'
   | 'steamCredentials'
   | 'cardFarming'

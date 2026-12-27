@@ -2,8 +2,6 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{image::Image, AppHandle, Manager};
 
-use crate::platform;
-
 const APP_NAME: &str = "ReSteam";
 
 /// The only way to recover the window once `close_to_tray`/`start_minimized` has hidden it (see

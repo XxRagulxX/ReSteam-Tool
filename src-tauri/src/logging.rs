@@ -32,14 +32,13 @@ pub fn init(app_handle: &tauri::AppHandle) -> Result<WorkerGuard, Box<dyn std::e
     // (`steam-game-idler.2026-07-16.log`), so `.log` stays the real trailing extension.
     let file_appender = tracing_appender::rolling::Builder::new()
         .rotation(tracing_appender::rolling::Rotation::DAILY)
-        .filename_prefix("steam-game-idler")
+        .filename_prefix("resteam")
         .filename_suffix("log")
         .build(&log_dir)?;
     let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
     install_panic_hook(log_dir.clone());
 
-    let filter =
-        EnvFilter::try_from_env("STEAM_GAME_IDLER_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_env("RESTEAM_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
 
     let file_layer = fmt::layer()
         .with_writer(non_blocking)

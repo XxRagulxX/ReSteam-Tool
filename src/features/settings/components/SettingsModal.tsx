@@ -9,7 +9,6 @@ import {
   TbBuildingStore,
   TbCards,
   TbChevronRight,
-  TbCreditCard,
   TbGift,
   TbHelpCircle,
   TbHourglassLow,
@@ -29,7 +28,6 @@ import { GeneralSettingsTab } from './GeneralSettingsTab'
 import { HelpSettingsTab } from './help/HelpSettingsTab'
 import { KeybindsSettingsTab } from './KeybindsSettingsTab'
 import { SteamCredentialsDocsLink, SteamCredentialsTab } from './SteamCredentialsTab'
-import { SubscriptionSettingsTab } from './SubscriptionSettingsTab'
 import {
   cn,
   Modal,
@@ -74,7 +72,6 @@ const TABS: {
   groupStart?: boolean
 }[] = [
   { key: 'general', labelKey: 'dashboard.settings.general.title', icon: TbSettings },
-  { key: 'subscription', labelKey: 'dashboard.settings.subscription.title', icon: TbCreditCard },
   { key: 'customization', labelKey: 'dashboard.settings.customization.title', icon: TbPalette },
   { key: 'steamCredentials', labelKey: 'dashboard.settings.steamCredentials.title', icon: TbKey },
   {
@@ -292,10 +289,6 @@ export const SettingsModal = () => {
                     ownershipIsSaving={ownership.isSaving}
                     ownershipSettings={ownership.settings}
                   />
-                </SettingsPanel>
-
-                <SettingsPanel id='subscription'>
-                  <SubscriptionSettingsTab />
                 </SettingsPanel>
 
                 <SettingsPanel id='customization'>

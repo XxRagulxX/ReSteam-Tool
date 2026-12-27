@@ -12,8 +12,7 @@ import { AppTooltip } from '@/shared/components/AppTooltip'
 import { useUpdateStore } from '@/shared/stores/updateStore'
 import { DISCORD_URL, openExternalLink } from '@/shared/utils/links'
 
-const GITHUB_ISSUE_URL =
-  'https://github.com/zevnda/steam-game-idler/issues/new?assignees=zevnda&labels='
+const GITHUB_ISSUE_URL = 'https://github.com/XxRagulxX/ReSteam-Tool/issues/new?labels='
 
 type MenuAction = 'guide' | 'report' | 'feature' | 'discord' | 'changelog'
 
@@ -24,7 +23,7 @@ export const Menu = () => {
   const handleAction = (key: MenuAction) => {
     switch (key) {
       case 'guide':
-        openExternalLink('https://steamgameidler.com/docs/')
+        openExternalLink('https://github.com/XxRagulxX/ReSteam-Tool#readme')
         break
       case 'report':
         openExternalLink(

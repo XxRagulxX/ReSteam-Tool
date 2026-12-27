@@ -1,6 +1,5 @@
-const DOCS_URL = 'https://steamgameidler.com/docs'
-// The docs' much longer troubleshooting guide, linked from the page rather than repeated in it
-export const TROUBLESHOOTING_URL = `${DOCS_URL}/troubleshooting`
+const DOCS_URL = 'https://github.com/XxRagulxX/ReSteam-Tool'
+export const TROUBLESHOOTING_URL = `${DOCS_URL}#readme`
 const STEAM_PRIVACY_SETTINGS_URL = 'https://steamcommunity.com/my/edit/settings'
 const STEAM_TRADING_CARDS_FAQ_URL = 'https://steamcommunity.com/tradingcards/faq'
 const STEAM_BADGES_URL = 'https://steamcommunity.com/my/badges/'
@@ -41,8 +40,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         id: 'free',
         question: 'Is ReSteam free?',
-        answer:
-          'Yes. The app and every core feature are free. An optional Pro subscription adds a few extras for people who want to support development.',
+        answer: 'Yes. The app and every feature are completely free.',
       },
       {
         id: 'safe',
@@ -135,7 +133,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         id: 'signedOutWhileIdling',
         question: 'Why did Steam sign me out while idling?',
         answer:
-          'Steam only lets one session on your account count as playing at a time. If an app such as Wallpaper Engine starts without using Play in your Steam library while SGI is idling, Steam may sign out the Steam client on that PC. Stop idling first, or start the app with Play and continue when Steam warns you.',
+          'Steam only lets one session on your account count as playing at a time. If an app such as Wallpaper Engine starts without using Play in your Steam library while ReSteam is idling, Steam may sign out the Steam client on that PC. Stop idling first, or start the app with Play and continue when Steam warns you.',
         href: `${TROUBLESHOOTING_URL}#steam-signed-out-while-idling`,
       },
       {
@@ -198,14 +196,14 @@ export const HELP_SECTIONS: HelpSection[] = [
         id: 'cookiesNeeded',
         question: 'Why does Card Farming need Steam Credentials?',
         answer:
-          "They're used to check your card drops and access the Steam marketplace, for both Card Farming and the Inventory Manager. Gamer tier accounts using Steam Sign-in get them automatically. Otherwise, add them in Settings → Steam Credentials.",
+          "They're used to check your card drops and access the Steam marketplace, for both Card Farming and the Inventory Manager. Accounts using Steam Sign-in get them automatically. Otherwise, add them in Settings → Steam Credentials.",
         href: `${DOCS_URL}/steam-credentials`,
       },
       {
         id: 'craftBadges',
-        question: 'Can SGI craft badges from my cards?',
+        question: 'Can ReSteam craft badges from my cards?',
         answer:
-          "Yes. Badges you have a full card set for appear on the Inventory Manager's Badges tab. Crafting one at a time is free; Craft all is part of the Gamer tier. Crafting uses up the cards and can't be undone.",
+          "Yes. Badges you have a full card set for appear on the Inventory Manager's Badges tab. Crafting uses up the cards and can't be undone.",
         href: `${DOCS_URL}/features/inventory-manager/badge-crafting`,
       },
     ],
@@ -256,54 +254,6 @@ export const HELP_SECTIONS: HelpSection[] = [
         question: "Can I lock achievements I've already earned?",
         answer:
           'Yes. Locking one removes it from your profile, which is useful if you want to earn it again.',
-      },
-    ],
-  },
-  {
-    id: 'subscription',
-    title: 'Subscription',
-    items: [
-      {
-        id: 'subscriptionNotActivated',
-        question: 'I purchased PRO but my subscription is not activated?',
-        answer:
-          'After checking out, you will receive an email containing your license key. Open the app, go to Settings → Subscription, paste your license key into the input field, and click Activate. If you are still experiencing issues, contact us via the help desk at the top-right of the app or at contact@steamgameidler.com.',
-      },
-      {
-        id: 'transferDevice',
-        question: 'How do I transfer my license key to a new device?',
-        answer:
-          'Your license key is tied to one device at a time. To transfer it, open the app on your new device, go to Settings → Subscription, enter your license key, and click Activate. A prompt will ask you to confirm the transfer. Once confirmed, your new device is active and the previous device loses access on its next launch. If you reinstalled the app on the same machine, no transfer is needed — your device is recognised by its hardware ID.',
-      },
-      {
-        id: 'cancel',
-        question: 'How do I cancel my subscription?',
-        answer:
-          'Go to Settings → Subscription → Manage Subscription, and follow the cancellation prompts. After cancellation, you will retain access to PRO benefits until the end of your current billing period.',
-      },
-      {
-        id: 'switchTier',
-        question: 'Can I switch between tiers?',
-        answer:
-          'Yes. Cancel your current subscription then re-subscribe to your desired tier following the standard subscription process.',
-      },
-      {
-        id: 'invoices',
-        question: 'Where can I find invoices and receipts?',
-        answer:
-          "You'll receive an email receipt after subscribing. For full billing history, go to Settings → Subscription → Manage Subscription.",
-      },
-      {
-        id: 'refund',
-        question: 'What is the refund policy?',
-        answer:
-          'PRO subscriptions are treated as donations and are generally non-refundable. Refunds are considered on a case-by-case basis. Contact us via the help desk at the top-right of the app or at contact@steamgameidler.com.',
-      },
-      {
-        id: 'chargeback',
-        question: 'What happens if I file a chargeback?',
-        answer:
-          'Fraudulent chargebacks significantly impact this small independent project. Filing one without prior communication may result in your access to this app being permanently revoked. If there was a billing error, we are always happy to work with you to get it sorted as fast as possible, so please contact us via the help desk at the top-right of the app or at contact@steamgameidler.com.',
       },
     ],
   },

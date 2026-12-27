@@ -3,7 +3,6 @@ import type { OwnershipSettings, PersonaState } from '../types'
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TbExternalLink } from 'react-icons/tb'
 import { usePresenceSettings } from '../hooks/usePresenceSettings'
 import { errorMessageKey } from '../utils/errorMessageKey'
 import {
@@ -21,21 +20,12 @@ import {
 } from '@heroui/react'
 import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { SettingsRow } from '@/shared/components/SettingsRow'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { ToggleSwitch } from '@/shared/components/ToggleSwitch'
 import { useAccountSummaryStore } from '@/shared/stores/accountSummaryStore'
 import { useAntiAwayStore } from '@/shared/stores/antiAwayStore'
 import { useAutoUpdateGamesListStore } from '@/shared/stores/autoUpdateGamesListStore'
-import { useProModalStore } from '@/shared/stores/proModalStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { logFrontendInfo } from '@/shared/utils/frontendLogging'
-import { openExternalLink } from '@/shared/utils/links'
-import { hasCasualAccess, hasGamerAccess } from '@/shared/utils/subscriptionAccess'
-
-// Where the language description's "Help translate SGI" link goes - the project's Crowdin page,
-// so users interested in contributing a translation land somewhere they can actually start.
-const CROWDIN_PROJECT_URL = 'https://crowdin.com/project/steam-game-idler'
 
 // Agent-mode only (no CLI-mode equivalent). Wire values match
 // `steam_agent::presence_settings::PersonaState`'s variant names exactly.
@@ -113,13 +103,6 @@ export const GeneralSettingsTab = ({
   const accountSummary = useAccountSummaryStore(state =>
     activeAccountKey ? state.summaries[activeAccountKey] : undefined,
   )
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  // Casual tier (2026-07-15) - a background-refresh convenience, not a heavier automation, so it
-  // moved down from gamer-only to give Casual its first real functional (non-cosmetic) perk. See
-  // PRO_TIER.md.
-  const canAutoUpdateGamesList = hasCasualAccess(subscriptionTier)
-  const canUsePresenceSettings = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   // Agent-mode only - the hook itself no-ops (empty settings, no load/save) for a CLI-mode
   // account, so it's always safe to call.
   const presence = usePresenceSettings()
@@ -380,19 +363,7 @@ export const GeneralSettingsTab = ({
       )}
 
       <SettingsRow
-        description={
-          <>
-            {t('dashboard.settings.general.language.description')}
-            <button
-              type='button'
-              className='mt-1 flex cursor-pointer items-center gap-1 text-accent hover:text-accent/80 duration-150'
-              onClick={() => openExternalLink(CROWDIN_PROJECT_URL)}
-            >
-              {t('dashboard.settings.general.language.helpTranslate')}
-              <TbExternalLink fontSize={12} />
-            </button>
-          </>
-        }
+        description={t('dashboard.settings.general.language.description')}
         title={t('dashboard.settings.general.language.label')}
       >
         <LanguageSwitch />
@@ -451,12 +422,7 @@ export const GeneralSettingsTab = ({
 
           <SettingsRow
             description={t('dashboard.settings.general.customIdleStatus.description')}
-            title={
-              <span className='flex items-center gap-2'>
-                {t('dashboard.settings.general.customIdleStatus.label')}
-                {!canUsePresenceSettings && <TierBadge tier='gamer' />}
-              </span>
-            }
+            title={t('dashboard.settings.general.customIdleStatus.label')}
           >
             <div className='flex flex-col items-end gap-3'>
               <TextField
@@ -479,23 +445,15 @@ export const GeneralSettingsTab = ({
                     presence.isLoading || presence.isSaving || !presence.settings?.customIdleStatus
                   }
                   variant='secondary'
-                  onPress={
-                    canUsePresenceSettings
-                      ? handleClearCustomIdleStatus
-                      : () => openProModalWithTier('gamer')
-                  }
+                  onPress={handleClearCustomIdleStatus}
                 >
                   {t('common.actions.clear')}
                 </Button>
                 <Button
                   size='sm'
                   isDisabled={presence.isLoading}
-                  isPending={canUsePresenceSettings && presence.isSaving}
-                  onPress={
-                    canUsePresenceSettings
-                      ? handleSaveCustomIdleStatus
-                      : () => openProModalWithTier('gamer')
-                  }
+                  isPending={presence.isSaving}
+                  onPress={handleSaveCustomIdleStatus}
                 >
                   {t('common.actions.save')}
                 </Button>
@@ -547,25 +505,12 @@ export const GeneralSettingsTab = ({
 
       <SettingsRow
         description={t('dashboard.settings.general.autoUpdateGamesList.description')}
-        title={
-          <span className='flex items-center gap-2'>
-            {t('dashboard.settings.general.autoUpdateGamesList.label')}
-            {!canAutoUpdateGamesList && <TierBadge tier='casual' />}
-          </span>
-        }
+        title={t('dashboard.settings.general.autoUpdateGamesList.label')}
       >
-        {canAutoUpdateGamesList ? (
-          <ToggleSwitch
-            isSelected={autoUpdateGamesListEnabled}
-            onChange={handleToggleAutoUpdateGamesList}
-          />
-        ) : (
-          // Not `isDisabled` - a real, enabled-looking Switch whose `onChange` opens the upsell
-          // instead of saving, so the control doesn't visually read as unclickable (the
-          // `TierBadge` above already signals the gate, this switch itself should look like
-          // every other switch in the tab).
-          <ToggleSwitch isSelected={false} onChange={() => openProModalWithTier('casual')} />
-        )}
+        <ToggleSwitch
+          isSelected={autoUpdateGamesListEnabled}
+          onChange={handleToggleAutoUpdateGamesList}
+        />
       </SettingsRow>
 
       <SettingsRow
