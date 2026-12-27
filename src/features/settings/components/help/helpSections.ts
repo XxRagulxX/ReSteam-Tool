@@ -40,13 +40,13 @@ export const HELP_SECTIONS: HelpSection[] = [
       },
       {
         id: 'free',
-        question: 'Is Steam Game Idler free?',
+        question: 'Is ReSteam free?',
         answer:
           'Yes. The app and every core feature are free. An optional Pro subscription adds a few extras for people who want to support development.',
       },
       {
         id: 'safe',
-        question: 'Can I get banned for using Steam Game Idler?',
+        question: 'Can I get banned for using ReSteam?',
         answer:
           "Tools like this have been around for more than 10 years and, historically, Steam hasn't banned accounts just for using them. The full source code is public on GitHub. As with any third-party tool, use it at your own discretion.",
       },

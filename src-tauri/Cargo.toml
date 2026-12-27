@@ -1,5 +1,5 @@
 [package]
-name = "steam-game-idler"
+name = "resteam"
 version = "6.6.2"
 authors = ["zevnda"]
 license = "Elastic-2.0"

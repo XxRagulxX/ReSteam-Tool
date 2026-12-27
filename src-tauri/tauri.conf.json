@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Steam Game Idler",
-  "mainBinaryName": "Steam Game Idler",
+  "productName": "ReSteam",
+  "mainBinaryName": "ReSteam",
   "version": "6.6.2",
-  "identifier": "com.zevnda.steam-game-idler",
+  "identifier": "com.resteam.app",
   "build": {
     "beforeDevCommand": "pnpm run dev",
     "beforeBuildCommand": "pnpm run build",
@@ -34,7 +34,7 @@
       }
     },
     "longDescription": "Idle any game in your Steam library",
-    "shortDescription": "Steam Game Idler",
+    "shortDescription": "ReSteam",
     "macOS": {
       "entitlements": null,
       "exceptionDomain": "",
@@ -62,7 +62,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Steam Game Idler",
+        "title": "ReSteam",
         "width": 1300,
         "height": 850,
         "minWidth": 920,

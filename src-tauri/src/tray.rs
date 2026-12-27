@@ -4,7 +4,7 @@ use tauri::{image::Image, AppHandle, Manager};
 
 use crate::platform;
 
-const APP_NAME: &str = "Steam Game Idler";
+const APP_NAME: &str = "ReSteam";
 
 /// The only way to recover the window once `close_to_tray`/`start_minimized` has hidden it (see
 /// `settings::Settings` and `lib.rs::setup_window`) - a frameless/custom-chrome window has no OS

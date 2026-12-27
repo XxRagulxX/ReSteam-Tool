@@ -209,7 +209,7 @@ export const RecommendedBanner = ({
                   'text-lg font-semibold @2xl:text-xl @4xl:text-2xl',
                 )}
               >
-                Steam Game Idler
+                {t('common.appName')}
               </p>
               {/* Separate pills rather than one sentence, so they wrap between items, never mid-phrase */}
               <ul className='flex flex-wrap justify-center gap-1.5'>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@heroui/react'
 import { Unbounded } from 'next/font/google'
 import { SplashBackdrop, SplashGlow, SplashMark } from '@/shared/components/SplashScene'
@@ -24,6 +25,7 @@ interface SplashScreenProps {
 // (see src/styles/theme.css), so plain black/white is used directly - visually identical anyway,
 // since those tokens resolved to pure black/white on `main`'s default theme too.
 export const SplashScreen = ({ children, className }: SplashScreenProps) => {
+  const { t } = useTranslation()
   return (
     <div className={cn('fixed inset-0 z-9998 h-screen w-screen bg-black', className)}>
       <SplashBackdrop />
@@ -32,7 +34,7 @@ export const SplashScreen = ({ children, className }: SplashScreenProps) => {
           <SplashGlow />
           <SplashMark />
           <p className={`${unbounded.className} relative text-4xl font-black uppercase text-white`}>
-            Steam Game Idler
+            {t('common.appName')}
           </p>
         </div>
         {children}

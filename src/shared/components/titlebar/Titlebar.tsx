@@ -140,7 +140,7 @@ export const Titlebar = ({ minimal = false }: TitlebarProps) => {
                   )}
                   data-tauri-drag-region
                 >
-                  Steam Game Idler
+                  {t('common.appName')}
                 </p>
               )}
               {hasPro && !brandCollapsed && proPill}

@@ -118,16 +118,17 @@
       "nameDesc": "Name (Z-A)"
     },
     "noGamesQueued": "No games queued",
-    "completedThisSessionCount": "Completed this session ({{count}})"
+    "completedThisSessionCount": "Completed this session ({{count}})",
+    "appName": "ReSteam"
   },
   "versionPolicy": {
     "outdated": {
       "title": "Update recommended",
-      "description": "This version of Steam Game Idler will stop working soon. Update now to keep using it without interruption."
+      "description": "This version of ReSteam will stop working soon. Update now to keep using it without interruption."
     },
     "unsupported": {
       "title": "Update required",
-      "description": "This version of Steam Game Idler is no longer supported. Update to the latest version to continue using the app."
+      "description": "This version of ReSteam is no longer supported. Update to the latest version to continue using the app."
     },
     "currentVersion": "Your version: {{version}}",
     "installUpdate": "Install update",
@@ -177,7 +178,7 @@
     "star": "Star on GitHub"
   },
   "titlebar": {
-    "closeToTrayNotification": "Steam Game Idler will continue to run in the background",
+    "closeToTrayNotification": "ReSteam will continue to run in the background",
     "helpDesk": "Help Desk",
     "updateReady": "Update ready"
   },
@@ -288,7 +289,7 @@
           "modalTitle": "Signed in on another device",
           "modalDescription": "{{account}} was signed in on another device, so its automation has been paused. Sign in again to continue.",
           "reconnect": "Reconnect",
-          "sessionReplacedExplainer": "This usually happens when another copy of Steam Game Idler, or a similar tool, signs in to this account. Reconnecting here signs that one out.",
+          "sessionReplacedExplainer": "This usually happens when another copy of ReSteam, or a similar tool, signs in to this account. Reconnecting here signs that one out.",
           "useDifferentMethod": "Use a different sign-in method",
           "sessionEnded": {
             "badge": "Sign-in needed",
@@ -981,15 +982,15 @@
         },
         "runAtStartup": {
           "label": "Run at startup",
-          "description": "Automatically launch Steam Game Idler when you sign in to your computer."
+          "description": "Automatically launch ReSteam when you sign in to your computer."
         },
         "startMinimized": {
           "label": "Start minimized",
-          "description": "Start Steam Game Idler in the background without opening its window."
+          "description": "Start ReSteam in the background without opening its window."
         },
         "closeToTray": {
           "label": "Close to tray",
-          "description": "Keep Steam Game Idler running in the background when you close the window."
+          "description": "Keep ReSteam running in the background when you close the window."
         },
         "autoUpdateGamesList": {
           "label": "Automatically update games list",
@@ -1243,7 +1244,7 @@
         }
       },
       "footer": {
-        "version": "Steam Game Idler v{{version}}",
+        "version": "ReSteam v{{version}}",
         "github": "View source on GitHub"
       },
       "errors": {
