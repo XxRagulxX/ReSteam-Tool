@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react'
 import { Toast } from '@heroui/react'
 import { useRouter } from 'next/router'
 import Script from 'next/script'
-import { ChangelogModal } from '@/shared/components/ChangelogModal'
 import { ContextMenu } from '@/shared/components/ContextMenu'
 import { DashboardShell } from '@/shared/components/dashboard/DashboardShell'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
@@ -160,7 +159,6 @@ const AppContent = ({ Component, pageProps, onBootstrapPhaseChange }: AppContent
       <ContextMenu />
       <LinuxResizeHandles />
       <Titlebar minimal={bootstrapPhase === 'checking'} />
-      {bootstrapPhase !== 'checking' && <ChangelogModal />}
       {showOutdatedPrompt && <VersionPolicyDialog variant='outdated' />}
       {bootstrapPhase !== 'checking' && <LegacyInstallPrompt />}
       {/* The routed page (dashboard or pre-dashboard) is held back until useSessionBootstrap has
