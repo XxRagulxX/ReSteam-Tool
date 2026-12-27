@@ -86,8 +86,6 @@
     "menu": "Menu",
     "needHelp": "Need help?",
     "learnMore": "Learn more",
-    "showMore": "Show more",
-    "showLess": "Show less",
     "status": {
       "saved": "Saved",
       "cleared": "Cleared",
@@ -149,15 +147,6 @@
     "declined": "Old files weren't removed",
     "failed": "Couldn't remove the old files"
   },
-  "toast": {
-    "checkUpdate": {
-      "none": "You're already on the latest version",
-      "error": "Couldn't check for updates. Please try again."
-    },
-    "paypalCheckout": {
-      "error": "Couldn't start PayPal checkout. Please try again."
-    }
-  },
   "notifications": {
     "markAllRead": "Mark all as read",
     "unread": "Unread",
@@ -182,8 +171,7 @@
     "issue": "Report an issue",
     "feature": "Feature request",
     "joinDiscord": "Join our Discord",
-    "changelog": "Changelog",
-    "update": "Check for updates"
+    "changelog": "Changelog"
   },
   "changelog": {
     "star": "Star on GitHub"
@@ -196,152 +184,7 @@
   "tray": {
     "show": "Show",
     "recenter": "Reset Window Position",
-    "update": "Check for updates..",
-    "quit": "Quit",
-    "noUpdates": "No updates available"
-  },
-  "proMode": {
-    "hero": {
-      "headline": "Unlock more features",
-      "subtext": "SGI's core features are <1>free</1>, and <3>always will be</3>. PRO exists purely for users who wish to support the ongoing development of SGI — the extra features are our way of saying <5>thank you</5> for your support.",
-      "viewTiers": "View PRO Tiers",
-      "startingAt": "Starting at ${{price}}/month · Cancel anytime"
-    },
-    "section": {
-      "features": "Features",
-      "chooseTier": "Choose Your Tier",
-      "comparePlans": "Compare Tiers",
-      "faq": "FAQ"
-    },
-    "cards": {
-      "adFree": {
-        "title": "Ad-Free Experience",
-        "description": "Use SGI without any advertisements for a completely clean, distraction-free interface."
-      },
-      "themes": {
-        "title": "Exclusive Themes",
-        "description": "Customize SGI with exclusive color themes and animated signature themes."
-      },
-      "customBackground": {
-        "title": "Custom Background Image",
-        "description": "Use your own image as the app's background."
-      },
-      "customFont": {
-        "title": "Custom Fonts",
-        "description": "Choose from a selection of fonts for the app."
-      },
-      "liveSupport": {
-        "title": "Real-Time Live Support",
-        "description": "Skip the queue — chat directly with the developer via the in-app help desk and get support in real time."
-      },
-      "credentials": {
-        "title": "Automatic Steam Credentials Retrieval",
-        "description": "Retrieve your Steam credentials without any manual input."
-      },
-      "multiAccount": {
-        "title": "Multi-Account Support",
-        "description": "Sign in and manage multiple Steam accounts at the same time."
-      },
-      "autoFarmCards": {
-        "title": "Trading Card Monitor",
-        "description": "SGI monitors your library and automatically starts farming any game that still has card drops remaining."
-      },
-      "gamesList": {
-        "title": "Automatic Games List Updates",
-        "description": "Your games list refreshes automatically every 15 minutes as you add and play games."
-      },
-      "multipleUnlockerGames": {
-        "title": "Unlock Achievements For Multiple Games",
-        "description": "Unlock achievements for several games at the same time in Achievement Unlocker instead of one at a time."
-      },
-      "freeGames": {
-        "title": "Free Game Redemption",
-        "description": "Automatically redeem free games on Steam the moment they become available — never miss a freebie."
-      },
-      "sellDupes": {
-        "title": "List Duplicate Items",
-        "description": "Easily list all duplicate inventory items for sale with a single click."
-      },
-      "customPresence": {
-        "title": "Custom Steam Status"
-      },
-      "discordRole": {
-        "description": "Stand out in the community with an exclusive Discord role."
-      },
-      "autoIdleRotation": {
-        "description": "Work through an Automatic Idler queue bigger than Steam's 32-game limit."
-      },
-      "craftAll": {
-        "description": "Craft every badge you have a full card set for in one go."
-      },
-      "importTimings": {
-        "description": "Copy the unlock order and timings from any public Steam profile."
-      }
-    },
-    "tier": {
-      "mostPopular": "Most Popular",
-      "perMonth": "/month",
-      "everythingInCasualPlus": "Everything in casual, plus",
-      "currentPlan": "Current Plan",
-      "continueWithStripe": "Stripe",
-      "continueWithPaypal": "PayPal",
-      "processing": "Processing...",
-      "cancelAnytime": "Cancel Anytime",
-      "casual": {
-        "name": "Casual",
-        "tagline": "Make SGI your own",
-        "discordRole": "Discord PRO Role",
-        "multiAccount": "3 Concurrent Accounts",
-        "multipleUnlockerGames": "Unlock 3 Games At Once"
-      },
-      "gamer": {
-        "name": "Gamer",
-        "tagline": "SGI does the work for you",
-        "freeGames": "Automatic Free Game Redemption",
-        "sellDupes": "List Duplicate Inventory Items",
-        "craftAll": "Craft All Badges At Once",
-        "importTimings": "Import Achievement Unlock Timings",
-        "multipleUnlockerGames": "Unlock 32 Games At Once",
-        "multiAccount": "10 Concurrent Accounts",
-        "autoIdleRotation": "Rotate Automatic Idler Games"
-      }
-    },
-    "faq": {
-      "subscriptionNotActivated": {
-        "q": "I purchased PRO but my subscription is not activated?",
-        "a": "After checking out, you will receive an email containing your license key. Open the app, go to Settings → Subscription, paste your license key into the input field, and click Activate. If you are still experiencing issues, contact us via the help desk at the top-right of the app or at contact@steamgameidler.com."
-      },
-      "transferDevice": {
-        "q": "How do I transfer my license key to a new device?",
-        "a": "Your license key is tied to one device at a time. To transfer it, open the app on your new device, go to Settings → Subscription, enter your license key, and click Activate. A prompt will ask you to confirm the transfer. Once confirmed, your new device is active and the previous device loses access on its next launch. If you reinstalled the app on the same machine, no transfer is needed — your device is recognised by its hardware ID."
-      },
-      "cancel": {
-        "q": "How do I cancel my subscription?",
-        "a": "Go to Settings → Subscription → Manage Subscription, and follow the cancellation prompts. After cancellation, you will retain access to PRO benefits until the end of your current billing period."
-      },
-      "switchTier": {
-        "q": "Can I switch between tiers?",
-        "a": "Yes. Cancel your current subscription then re-subscribe to your desired tier following the standard subscription process."
-      },
-      "invoices": {
-        "q": "Where can I find invoices and receipts?",
-        "a": "You'll receive an email receipt after subscribing. For full billing history, go to Settings → Subscription → Manage Subscription."
-      },
-      "refund": {
-        "q": "What is the refund policy?",
-        "a": "PRO subscriptions are treated as donations and are generally non-refundable. Refunds are considered on a case-by-case basis. Contact us via the help desk at the top-right of the app or at contact@steamgameidler.com."
-      },
-      "chargeback": {
-        "q": "What happens if I file a chargeback?",
-        "a": "Fraudulent chargebacks significantly impact this small independent project. Filing one without prior communication may result in your access to this app being permanently revoked. If there was a billing error, we are always happy to work with you to get it sorted as fast as possible, so please contact us via the help desk at the top-right of the app or at contact@steamgameidler.com."
-      }
-    },
-    "modal": {
-      "footer": "Prices displayed are in USD and exclude taxes and currency conversion fees which may apply depending on your location and payment method."
-    },
-    "comparisonTable": {
-      "learnMoreFeatures": "Learn more about each feature"
-    }
+    "quit": "Quit"
   },
   "auth": {
     "landing": {
@@ -410,9 +253,6 @@
   },
   "dashboard": {
     "sidebar": {
-      "goPro": {
-        "title": "Unlock PRO Perks"
-      },
       "nav": {
         "games": "Games",
         "idling": "Idling",
@@ -1181,7 +1021,8 @@
         "language": {
           "label": "Language",
           "description": "Choose the app's display language.",
-          "helpTranslate": "Help translate SGI"
+          "helpTranslate": "Help translate SGI",
+          "english": "English"
         }
       },
       "subscription": {
@@ -1200,15 +1041,11 @@
           "description": "Activate a license key to unlock Pro features on this device.",
           "placeholder": "Enter your license key",
           "activate": "Activate",
-          "activated": "License key activated",
           "copied": "License key copied"
         },
         "transfer": {
           "title": "Transfer this license key?",
           "description": "This license key is already active on another device. Activating it here will deactivate it there."
-        },
-        "errors": {
-          "activationFailed": "Couldn't activate this license key. Check that it's correct and try again."
         }
       },
       "customization": {
