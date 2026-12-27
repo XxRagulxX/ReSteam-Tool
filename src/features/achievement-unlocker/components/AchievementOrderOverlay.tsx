@@ -18,9 +18,6 @@ import { errorMessageKey as achievementDataErrorMessageKey } from '@/features/ac
 import { isInGroups } from '@/features/achievement-manager/utils/groupAchievements'
 import { useAchievementOrderStore } from '@/shared/stores/achievementOrderStore'
 import { usePlatformStore } from '@/shared/stores/platformStore'
-import { useProModalStore } from '@/shared/stores/proModalStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 // get_achievement_data/get_achievement_order errors overlap - a load failure here could come from
 // either command, so this tries achievement-manager's mapping first (the achievement-data domain
@@ -57,9 +54,6 @@ export const AchievementOrderOverlay = () => {
   const openGame = useAchievementOrderStore(state => state.openGame)
   const close = useAchievementOrderStore(state => state.close)
   const currentOs = usePlatformStore(state => state.currentOs)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canImportTimings = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
 
   const {
     achievements,
@@ -136,13 +130,11 @@ export const AchievementOrderOverlay = () => {
             <Modal.Dialog className='overflow-hidden bg-background p-0'>
               {openGame && (
                 <AchievementOrderHeader
-                  canImportTimings={canImportTimings}
                   hasProtectedAchievements={hasProtectedAchievements}
                   isDisabled={areControlsDisabled}
                   name={openGame.name}
                   onClose={() => handleOpenChange(false)}
                   onImportTimings={() => setIsImportOpen(true)}
-                  onUpsell={() => openProModalWithTier('gamer')}
                 />
               )}
               {/* No side padding here - AchievementOrderList.tsx's rows (and its skeleton) pad

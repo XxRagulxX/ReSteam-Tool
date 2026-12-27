@@ -9,7 +9,6 @@ import { customizationErrorMessageKey } from '../utils/errorMessageKey'
 import {
   Alert,
   Button,
-  cn,
   ListBox,
   Radio,
   RadioGroup,
@@ -20,14 +19,11 @@ import {
   Typography,
 } from '@heroui/react'
 import { SettingsRow } from '@/shared/components/SettingsRow'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { ToggleSwitch } from '@/shared/components/ToggleSwitch'
 import { useActiveThemeStore } from '@/shared/stores/activeThemeStore'
 import { useCustomBackgroundStore } from '@/shared/stores/customBackgroundStore'
 import { useDisableTooltipsStore } from '@/shared/stores/disableTooltipsStore'
 import { useGameCardStyleStore } from '@/shared/stores/gameCardStyleStore'
-import { useProModalStore } from '@/shared/stores/proModalStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { isSignatureTheme } from '@/shared/theme/ambientShaders'
 import { applyFont, FONT_STORAGE_KEY } from '@/shared/theme/applyFont'
 import { applyThemePreset, THEME_STORAGE_KEY } from '@/shared/theme/applyTheme'
@@ -39,7 +35,6 @@ import {
 } from '@/shared/theme/presets'
 import { invoke } from '@/shared/utils/invoke'
 import { revealTitleIfTruncated } from '@/shared/utils/revealTitleIfTruncated'
-import { hasCasualAccess } from '@/shared/utils/subscriptionAccess'
 
 interface CustomizationSettingsTabProps {
   settings: Settings | null
@@ -108,10 +103,6 @@ export const CustomizationSettingsTab = ({
   onSaveFont,
 }: CustomizationSettingsTabProps) => {
   const { t } = useTranslation()
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canUseCasualFeatures = hasCasualAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
-
   const disableTooltips = useDisableTooltipsStore(state => state.disabled)
   const gameCardStyle = useGameCardStyleStore(state => state.style)
   const setGameCardStyle = useGameCardStyleStore(state => state.setStyle)
@@ -187,11 +178,6 @@ export const CustomizationSettingsTab = ({
   // `RadioGroup`'s `value` stays bound to `settings.theme`, skipping the save also means the radio
   // never visually moves off the current selection.
   const handleSelectTheme = async (theme: string) => {
-    if (theme !== 'default' && !canUseCasualFeatures) {
-      openProModalWithTier('casual')
-      return
-    }
-
     const ok = await onSaveTheme(theme)
     if (ok) {
       applyThemePreset(theme)
@@ -207,11 +193,6 @@ export const CustomizationSettingsTab = ({
   // `Select.Root`'s `selectedKey` stays bound to `settings.font` so a skipped save never visually
   // moves the dropdown off the current selection.
   const handleSelectFont = async (font: string) => {
-    if (font !== 'inter' && !canUseCasualFeatures) {
-      openProModalWithTier('casual')
-      return
-    }
-
     const ok = await onSaveFont(font)
     if (ok) {
       applyFont(font === 'inter' ? null : (font as FontPreset))
@@ -228,21 +209,10 @@ export const CustomizationSettingsTab = ({
     const tokens: ThemeTokens =
       key === 'default' ? DEFAULT_THEME_PREVIEW_TOKENS : THEME_PRESETS[key]
     const swatchBackground = key === 'default' ? undefined : THEME_SWATCH_BACKGROUNDS[key]
-    const isLocked = key !== 'default' && !canUseCasualFeatures
     return (
       <div key={key}>
-        {/* Not `isDisabled` - same reason as the background "Choose image" button above:
-            HeroUI's `Radio` mirrors Button's native-disabled semantics, which would silently
-            swallow the real click a locked swatch needs to open the upsell. Styled locked via a
-            plain conditional className instead of `data-disabled`, and `handleSelectTheme` (not
-            this component) is what actually stops a gated theme from being applied. */}
         <Radio value={key}>
-          <Radio.Content
-            className={cn(
-              'flex min-w-16 flex-col items-center gap-1 rounded-lg p-2 outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-selected:ring-2 data-selected:ring-accent',
-              isLocked ? 'opacity-50' : 'cursor-pointer',
-            )}
-          >
+          <Radio.Content className='flex min-w-16 cursor-pointer flex-col items-center gap-1 rounded-lg p-2 outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-selected:ring-2 data-selected:ring-accent'>
             <span
               className='relative h-8 w-8 overflow-hidden rounded-full border border-border'
               style={{ background: swatchBackground ?? tokens.background }}
@@ -350,12 +320,7 @@ export const CustomizationSettingsTab = ({
       <SettingsRow
         description={t('dashboard.settings.customization.font.description')}
         showDivider={true}
-        title={
-          <span className='flex items-center gap-2'>
-            {t('dashboard.settings.customization.font.label')}
-            {!canUseCasualFeatures && <TierBadge tier='casual' />}
-          </span>
-        }
+        title={t('dashboard.settings.customization.font.label')}
       >
         {/* Not a fully locked control like GeneralSettingsTab's persona-state Select - `inter`
             stays free for everyone, matching the theme swatches' "default always available"
@@ -395,39 +360,18 @@ export const CustomizationSettingsTab = ({
       <SettingsRow
         description={t('dashboard.settings.customization.background.description')}
         showDivider={false}
-        title={
-          <span className='flex items-center gap-2'>
-            {t('dashboard.settings.customization.background.label')}
-            {!canUseCasualFeatures && <TierBadge tier='casual' />}
-          </span>
-        }
+        title={t('dashboard.settings.customization.background.label')}
       >
         <div className='flex items-center gap-2'>
-          {canUseCasualFeatures ? (
-            <Button
-              isDisabled={isClearingBackground || isBackgroundOverridden}
-              isPending={isChoosingBackground}
-              size='sm'
-              variant='secondary'
-              onPress={handleChooseBackground}
-            >
-              {t('dashboard.settings.customization.background.choose')}
-            </Button>
-          ) : (
-            // Not `isDisabled` - HeroUI's Button maps that to a real native `disabled`
-            //         attribute, which suppresses real trusted click events entirely (confirmed live
-            //         via CDP), not just bubbling. Styled to look disabled instead, with a real
-            //         `onPress` that opens the upsell - the same reason InventoryPageHeader/
-            //         AchievementOrderOverlay's gated buttons below do the same.
-            <Button
-              className='opacity-50'
-              size='sm'
-              variant='secondary'
-              onPress={() => openProModalWithTier('casual')}
-            >
-              {t('dashboard.settings.customization.background.choose')}
-            </Button>
-          )}
+          <Button
+            isDisabled={isClearingBackground || isBackgroundOverridden}
+            isPending={isChoosingBackground}
+            size='sm'
+            variant='secondary'
+            onPress={handleChooseBackground}
+          >
+            {t('dashboard.settings.customization.background.choose')}
+          </Button>
           {/* Not gated behind `canUseCasualFeatures` unlike "Choose" above - a background set while
               subscribed must stay clearable after a downgrade (it already stops rendering per
               CustomBackground.tsx's own tier check regardless), or the file would be stuck on disk
@@ -457,12 +401,9 @@ export const CustomizationSettingsTab = ({
       <Separator className='border-t border-border my-2' />
 
       <div className='flex flex-col gap-2'>
-        <span className='flex items-center gap-2'>
-          <Typography type='body-sm' weight='semibold'>
-            {t('dashboard.settings.customization.theme.label')}
-          </Typography>
-          {!canUseCasualFeatures && <TierBadge tier='casual' />}
-        </span>
+        <Typography type='body-sm' weight='semibold'>
+          {t('dashboard.settings.customization.theme.label')}
+        </Typography>
         <Typography color='muted' type='body-xs'>
           {t('dashboard.settings.customization.theme.description')}
         </Typography>

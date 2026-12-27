@@ -35,15 +35,11 @@ import { PageBannerArea } from '@/shared/components/dashboard/PageBanner'
 import { PageBody } from '@/shared/components/dashboard/PageBody'
 import { CountChip } from '@/shared/components/dashboard/PageToolbar'
 import { GameListTabPanel } from '@/shared/components/GameListTabPanel'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { useAutoConnectSteamCookies } from '@/shared/hooks/useAutoConnectSteamCookies'
-import { useProModalStore } from '@/shared/stores/proModalStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
 import { useSettingsModalStore } from '@/shared/stores/settingsModalStore'
 import { useSortPreferencesStore } from '@/shared/stores/sortPreferencesStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { switchViewWithTransition } from '@/shared/utils/pageTransition'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 // Manual "fetch price" clicks only (see handleOpenPriceModal) - bulk flows (sellCandidates) call
 // fetchItemPrice directly and are already spaced out server-side via settings.sellDelay, so this
@@ -113,9 +109,6 @@ export const InventoryManagerPage = () => {
     resolvedSteamId,
     onInventoryChanged: reloadInventory,
   })
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canCraftAll = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   const [activeTab, setActiveTab] = useState<InventoryTab>('items')
   const [craftTarget, setCraftTarget] = useState<CraftableBadge | null>(null)
   const [isCraftAllOpen, setIsCraftAllOpen] = useState(false)
@@ -501,17 +494,11 @@ export const InventoryManagerPage = () => {
     }
   }, [activeTab, canAccessInventory, hasScanned, isScanning, scan])
 
-  // Re-checks the tier when the list is submitted, not only when the button rendered, so a
-  // downgrade while the list was open can't still run a multi-badge craft.
   const handleCraftAll = useCallback(
     (requests: BadgeCraftRequest[]) => {
-      if (!hasGamerAccess(useSubscriptionStore.getState().subscriptionTier)) {
-        openProModalWithTier('gamer')
-        return
-      }
       craft(requests)
     },
-    [craft, openProModalWithTier],
+    [craft],
   )
 
   if (!account) {
@@ -539,22 +526,16 @@ export const InventoryManagerPage = () => {
               activeTab={activeTab}
               badgeActions={
                 <>
-                  {/* A Gamer gate stays a real, pressable button styled to look disabled, opening the
-                    upsell instead - see the "List dupes" button in InventoryPageHeader. */}
                   <Button
-                    className={!canCraftAll ? 'opacity-50' : undefined}
                     isDisabled={
                       badgeCrafting.badges.length === 0 || isBusy || badgeCrafting.isScanning
                     }
                     isPending={badgeCrafting.isCrafting}
                     variant='secondary'
-                    onPress={() =>
-                      canCraftAll ? setIsCraftAllOpen(true) : openProModalWithTier('gamer')
-                    }
+                    onPress={() => setIsCraftAllOpen(true)}
                   >
                     <TbHammer fontSize={16} />
                     {t('dashboard.inventoryManager.badges.craftAll')}
-                    {!canCraftAll && <TierBadge tier='gamer' />}
                   </Button>
                   <Button
                     isIconOnly

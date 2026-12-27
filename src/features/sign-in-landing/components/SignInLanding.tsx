@@ -1,40 +1,15 @@
 import { Trans, useTranslation } from 'react-i18next'
-import { Button, cn, Typography } from '@heroui/react'
-import { TierBadge } from '@/shared/components/TierBadge'
+import { Button, Typography } from '@heroui/react'
 import { isAgentOnlyOs, usePlatformStore } from '@/shared/stores/platformStore'
 import { openExternalLink } from '@/shared/utils/links'
 
 interface SignInLandingProps {
   onSelectAgent: () => void
   onSelectLocal: () => void
-  // Used when this is reused inside AddAccountModal (the account switcher's "add account" flow) -
-  // hides the legal footer, since that acknowledgment only makes sense at the very first sign-in,
-  // not when adding an additional account to an already-agreed-to install. Defaults to false so
-  // the sign-in landing page's own usage (pages/index.tsx) is unaffected.
   embedded?: boolean
-  // Also AddAccountModal-only - CLI mode is a hard one-account ceiling (a real local Steam client
-  // can only ever be signed into one account at a time),
-  // so the local-sign-in option is disabled once one is already signed in. This is a genuine
-  // technical ceiling, not a monetization gate, so it stays a real native-disabled Button.
-  // Irrelevant on Linux/macOS, where the button is hidden entirely (see `isAgentOnly` below) - no
-  // local Steam client concept exists there at all, so there's no ceiling to reach in the first
-  // place.
   localDisabled?: boolean
-  // Tier cap on concurrent agent-mode accounts -
-  // computed by the caller from subscriptionStore + sessionStore, since this component has no
-  // session/subscription awareness of its own. Two distinct cases, both surfaced via
-  // `agentDisabledReason` (a caller-translated string) shown under the button:
-  // - `agentDisabled`: a genuine hard ceiling (Gamer tier's own sanity-capped 10 concurrent
-  //   accounts) with no upgrade left to offer - a real native-disabled Button.
-  // - `agentUpsell`: capped below what a tier upgrade would allow (free/casual hitting their
-  //   lower cap) - a pro-gated block, so per every other gamer-gated control in this codebase
-  //   the button stays real/pressable with a Gamer `TierBadge`, and `onPress`
-  //   reroutes to `onAgentUpsell` instead of starting sign-in. Never `isDisabled` here - HeroUI
-  //   maps that to a native `disabled` attribute that swallows the very click the upsell needs.
   agentDisabled?: boolean
   agentDisabledReason?: string
-  agentUpsell?: boolean
-  onAgentUpsell?: () => void
 }
 
 // Entry point shown before either sign-in method - agent mode (username/password) is presented as
@@ -52,8 +27,6 @@ const SignInLanding = ({
   localDisabled = false,
   agentDisabled = false,
   agentDisabledReason,
-  agentUpsell = false,
-  onAgentUpsell,
 }: SignInLandingProps) => {
   const { t } = useTranslation()
   // `null` (not yet checked) reads as Windows - see platformStore's own doc comment on why
@@ -66,14 +39,13 @@ const SignInLanding = ({
     <div className='flex flex-col gap-3'>
       <Button
         fullWidth
-        className={cn(buttonClassName, agentUpsell && 'opacity-50')}
+        className={buttonClassName}
         isDisabled={agentDisabled}
-        onPress={agentUpsell ? onAgentUpsell : onSelectAgent}
+        onPress={onSelectAgent}
       >
         {t('auth.landing.agentButton')}
-        {agentUpsell && <TierBadge tier='gamer' />}
       </Button>
-      {(agentDisabled || agentUpsell) && agentDisabledReason && (
+      {agentDisabled && agentDisabledReason && (
         <Typography align='center' color='muted' type='body-xs'>
           {agentDisabledReason}
         </Typography>

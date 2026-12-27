@@ -4,11 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { TbRefresh, TbSettings } from 'react-icons/tb'
 import { AlertDialog, Button } from '@heroui/react'
 import { PageToolbar } from '@/shared/components/dashboard/PageToolbar'
-import { TierBadge } from '@/shared/components/TierBadge'
-import { useProModalStore } from '@/shared/stores/proModalStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { formatDuration } from '@/shared/utils/formatDuration'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 // Matches src-tauri/src/inventory/market.rs::remove_market_listings' fixed 1000ms delay between
 // each listing cancellation - unlike listing/selling, this isn't a configurable sellDelay setting.
@@ -80,9 +76,6 @@ export const InventoryPageHeader = ({
   onRemoveListings,
 }: InventoryPageHeaderProps) => {
   const { t } = useTranslation()
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canSellDupes = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
 
   const [openDialog, setOpenDialog] = useState<
     'listSelected' | 'sellAll' | 'sellDupes' | 'removeListings' | null
@@ -114,23 +107,13 @@ export const InventoryPageHeader = ({
               {t('dashboard.inventoryManager.actions.sellAll', { count: itemCount })}
             </Button>
 
-            {/* `isDisabled` only reflects the real "nothing to sell" reason (itemCount === 0)
-                      - a gamer-tier gate is styled to look disabled but stays a real, pressable
-                      Button whose `onPress` opens the upsell instead. HeroUI's Button maps
-                      `isDisabled` to a native `disabled` attribute, which would otherwise swallow
-                      the real click a gated upsell needs entirely (confirmed live via CDP), not
-                      just block bubbling to a wrapper. */}
             <Button
-              className={!canSellDupes ? 'opacity-50' : undefined}
               isDisabled={!hasLoaded || itemCount === 0 || isBusy}
               isPending={isSellingDupes}
               variant='secondary'
-              onPress={() =>
-                canSellDupes ? setOpenDialog('sellDupes') : openProModalWithTier('gamer')
-              }
+              onPress={() => setOpenDialog('sellDupes')}
             >
               {t('dashboard.inventoryManager.actions.sellDupes')}
-              {!canSellDupes && <TierBadge tier='gamer' />}
             </Button>
 
             <Button

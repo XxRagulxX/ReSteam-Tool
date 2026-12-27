@@ -133,7 +133,7 @@ fn install_panic_hook(log_dir: PathBuf) {
 
         // `{:?}` quotes and escapes the message, keeping a multi-line panic message on one line.
         let line = format!(
-            "{timestamp} ERROR steam_game_idler_lib::panic: app panicked, process will exit message={message:?} location={location} thread={thread_name}\n"
+            "{timestamp} ERROR resteam_lib::panic: app panicked, process will exit message={message:?} location={location} thread={thread_name}\n"
         );
 
         if let Some(path) = newest_log_file(&log_dir) {
@@ -347,12 +347,12 @@ mod tests {
         );
         let line = contents
             .lines()
-            .find(|l| l.contains("steam_game_idler_lib::panic:"))
+            .find(|l| l.contains("resteam_lib::panic:"))
             .expect("panic line written");
         // Same shape parseLogLine.ts expects: `<rfc3339>Z ERROR <target>: <message>`.
         let (timestamp, rest) = line.split_once(' ').unwrap();
         assert!(chrono::DateTime::parse_from_rfc3339(timestamp).is_ok());
-        assert!(rest.starts_with("ERROR steam_game_idler_lib::panic: "));
+        assert!(rest.starts_with("ERROR resteam_lib::panic: "));
         assert!(
             line.contains(r#"message="boom\nsecond line""#),
             "newline escaped: {line}"

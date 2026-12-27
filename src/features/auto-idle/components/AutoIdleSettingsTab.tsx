@@ -5,10 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { errorMessageKey } from '../utils/errorMessageKey'
 import { Alert, Button, ListBox, Select, Skeleton, toast } from '@heroui/react'
 import { SettingsRow } from '@/shared/components/SettingsRow'
-import { TierBadge } from '@/shared/components/TierBadge'
-import { useProModalStore } from '@/shared/stores/proModalStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 interface AutoIdleSettingsTabProps {
   settings: AutoIdleSettings | null
@@ -44,9 +40,6 @@ export const AutoIdleSettingsTab = ({
   onSave,
 }: AutoIdleSettingsTabProps) => {
   const { t } = useTranslation()
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canRotate = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   const [draft, setDraft] = useState<AutoIdleSettings | null>(null)
 
   useEffect(() => {
@@ -114,12 +107,7 @@ export const AutoIdleSettingsTab = ({
       <SettingsRow
         description={t('dashboard.autoIdle.settings.rotation.description')}
         showDivider={false}
-        title={
-          <span className='flex items-center gap-2'>
-            {t('dashboard.autoIdle.settings.rotation.title')}
-            {!canRotate && <TierBadge tier='gamer' />}
-          </span>
-        }
+        title={t('dashboard.autoIdle.settings.rotation.title')}
       >
         <Select.Root
           aria-label={t('dashboard.autoIdle.settings.rotation.title')}
@@ -128,10 +116,6 @@ export const AutoIdleSettingsTab = ({
           onSelectionChange={key => {
             const minutes = Number(key)
             if (minutes === draft.rotationIntervalMinutes) return
-            if (minutes !== 0 && !canRotate) {
-              openProModalWithTier('gamer')
-              return
-            }
             commit({ ...draft, rotationIntervalMinutes: minutes })
           }}
         >

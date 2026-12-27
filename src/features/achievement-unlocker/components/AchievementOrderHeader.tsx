@@ -1,16 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { TbUsers, TbX } from 'react-icons/tb'
 import { Alert, Button, cn, Typography } from '@heroui/react'
-import { TierBadge } from '@/shared/components/TierBadge'
 
 interface AchievementOrderHeaderProps {
   name: string
   isDisabled: boolean
-  canImportTimings: boolean
   hasProtectedAchievements: boolean
   onClose: () => void
   onImportTimings: () => void
-  onUpsell: () => void
 }
 
 // Static/fixed header for the achievement-order overlay - mirrors AchievementManagerHeader.tsx's
@@ -25,11 +22,9 @@ interface AchievementOrderHeaderProps {
 export const AchievementOrderHeader = ({
   name,
   isDisabled,
-  canImportTimings,
   hasProtectedAchievements,
   onClose,
   onImportTimings,
-  onUpsell,
 }: AchievementOrderHeaderProps) => {
   const { t } = useTranslation()
 
@@ -72,28 +67,18 @@ export const AchievementOrderHeader = ({
             'enabled:cursor-pointer enabled:hover:border-accent/50 enabled:hover:bg-surface-hover',
             'disabled:opacity-50',
           )}
-          disabled={canImportTimings && isDisabled}
+          disabled={isDisabled}
           type='button'
-          onClick={canImportTimings ? onImportTimings : onUpsell}
+          onClick={onImportTimings}
         >
-          <span
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent',
-              !canImportTimings && 'opacity-60',
-            )}
-          >
+          <span className='flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent'>
             <TbUsers fontSize={18} />
           </span>
           <span className='flex min-w-0 flex-1 flex-col'>
-            <span className='flex flex-wrap items-center gap-2'>
-              <span className='text-sm font-semibold text-foreground'>
-                {t('dashboard.achievementUnlocker.importTimings.cardTitle')}
-              </span>
-              {!canImportTimings && <TierBadge tier='gamer' />}
+            <span className='text-sm font-semibold text-foreground'>
+              {t('dashboard.achievementUnlocker.importTimings.cardTitle')}
             </span>
             <span className='text-xs text-muted'>
-              {/* A shorter line than the modal's own `importTimings.description` - the card only
-                  needs to say what it does; the modal it opens explains the rest. */}
               {t('dashboard.achievementUnlocker.importTimings.cardDescription')}
             </span>
           </span>

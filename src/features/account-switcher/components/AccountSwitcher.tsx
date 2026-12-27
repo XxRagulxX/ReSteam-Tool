@@ -12,7 +12,6 @@ import {
 import { AlertDialog, Avatar, Button, cn, Popover, Spinner, toast } from '@heroui/react'
 import { useRouter } from 'next/router'
 import { AppTooltip } from '@/shared/components/AppTooltip'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { signOutAccount } from '@/shared/hooks/signOutAccount'
 import { useAccountSummaryStore } from '@/shared/stores/accountSummaryStore'
 import { useAchievementUnlockerStore } from '@/shared/stores/achievementUnlockerStore'
@@ -21,17 +20,14 @@ import { useAgentReauthStore } from '@/shared/stores/agentReauthStore'
 import { useCardFarmingStore } from '@/shared/stores/cardFarmingStore'
 import { useIdlingStore } from '@/shared/stores/idlingStore'
 import { usePlayingSessionStore } from '@/shared/stores/playingSessionStore'
-import { useProModalStore } from '@/shared/stores/proModalStore'
 import { useReauthModalStore } from '@/shared/stores/reauthModalStore'
 import { useSearchStore } from '@/shared/stores/searchStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
 import { useSteamWarningStore } from '@/shared/stores/steamWarningStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { logFrontendInfo } from '@/shared/utils/frontendLogging'
 import { invoke } from '@/shared/utils/invoke'
 import { navigateWithPageTransition } from '@/shared/utils/pageTransition'
 import { revealTitleIfTruncated } from '@/shared/utils/revealTitleIfTruncated'
-import { computeAllowedAccountKeys } from '@/shared/utils/subscriptionAccess'
 
 const identifierFor = (account: SignedInAccount) =>
   account.mode === 'agent' ? account.username : account.steamId
@@ -40,24 +36,9 @@ interface AccountRowProps {
   accountKey: AccountKey
   account: SignedInAccount
   isActive: boolean
-  // True once this account falls outside the current tier's concurrent-agent-account cap (see
-  // `computeAllowedAccountKeys`) - a subscription downgrade below the number of accounts already
-  // signed in, not a fresh cap hit (that's AddAccountModal's `agentCapReached`). Still signed in,
-  // just not switchable - per the "never silently force-sign-out" rule, sign-out
-  // stays live regardless (see the row's own logout button below, untouched by this prop).
-  isOverCap: boolean
-  // True while this specific row's `handleSwitch` is in flight (the local-mode `is_steam_running`
-  // pre-flight check) - see AccountSwitcher's `switchingKey`. Swaps the sign-out button for a
-  // spinner and makes the row non-interactive so a slow check doesn't look like an unresponsive
-  // click.
   isSwitching: boolean
-  // Set while agentReauthStore has this account flagged (its session ended for good) - see
-  // useAgentReauthWatcher. Takes priority over isOverCap: an over-cap account is still a normal live
-  // session just not switchable, while this one has already had its automation stopped and needs
-  // re-authenticating before anything else applies.
   reauthReason: AgentReauthReason | undefined
   onSwitch: (key: AccountKey) => void
-  onUpsell: () => void
   onReauth: (key: AccountKey) => void
   onRequestSignOut: (
     accountKey: AccountKey,
@@ -70,11 +51,9 @@ const AccountRow = ({
   accountKey,
   account,
   isActive,
-  isOverCap,
   isSwitching,
   reauthReason,
   onSwitch,
-  onUpsell,
   onReauth,
   onRequestSignOut,
 }: AccountRowProps) => {
@@ -103,8 +82,6 @@ const AccountRow = ({
     if (isSwitching) return
     if (needsReauth) {
       onReauth(accountKey)
-    } else if (isOverCap) {
-      onUpsell()
     } else {
       onSwitch(accountKey)
     }
@@ -125,7 +102,7 @@ const AccountRow = ({
         if (event.key === 'Enter' || event.key === ' ') handleActivate()
       }}
     >
-      <span className={cn('relative shrink-0', (isOverCap || needsReauth) && 'opacity-50')}>
+      <span className={cn('relative shrink-0', needsReauth && 'opacity-50')}>
         <Avatar size='sm'>
           {summary?.avatarUrl ? <Avatar.Image alt={displayName} src={summary.avatarUrl} /> : null}
           <Avatar.Fallback>{initial}</Avatar.Fallback>
@@ -137,9 +114,7 @@ const AccountRow = ({
           />
         ) : null}
       </span>
-      <div
-        className={cn('flex min-w-0 flex-1 flex-col', (isOverCap || needsReauth) && 'opacity-50')}
-      >
+      <div className={cn('flex min-w-0 flex-1 flex-col', needsReauth && 'opacity-50')}>
         <span className='truncate text-sm font-medium text-foreground'>{displayName}</span>
         <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted'>
           {/* `truncate` lives on this inner span, not the flex row above - `text-overflow:
@@ -151,7 +126,6 @@ const AccountRow = ({
               ? t('dashboard.sidebar.accountSwitcher.modeAgent')
               : t('dashboard.sidebar.accountSwitcher.modeLocal')}
           </span>
-          {isOverCap ? <TierBadge className='shrink-0' tier='gamer' /> : null}
           {needsReauth ? (
             <span className='flex shrink-0 items-center gap-1 rounded-full bg-danger/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest leading-3.5 text-danger'>
               <TbAlertTriangle fontSize={10} />
@@ -224,13 +198,10 @@ export const AccountSwitcher = ({ compact = false }: AccountSwitcherProps) => {
   const openAddAccount = useAddAccountModalStore(state => state.open)
   const openReauth = useReauthModalStore(state => state.open)
   const reauthEntries = useAgentReauthStore(state => state.entries)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   const summaries = useAccountSummaryStore(state => state.summaries)
   const activeSummary = useAccountSummaryStore(state =>
     activeAccountKey ? state.summaries[activeAccountKey] : undefined,
   )
-  const allowedAccountKeys = computeAllowedAccountKeys(accounts, subscriptionTier)
 
   if (!activeAccount) return null
 
@@ -363,7 +334,6 @@ export const AccountSwitcher = ({ compact = false }: AccountSwitcherProps) => {
                 account={account}
                 accountKey={key}
                 isActive={key === activeAccountKey}
-                isOverCap={!allowedAccountKeys.has(key)}
                 isSwitching={switchingKey === key}
                 reauthReason={reauthEntries[key]}
                 onReauth={reauthKey => {
@@ -381,10 +351,6 @@ export const AccountSwitcher = ({ compact = false }: AccountSwitcherProps) => {
                     }
                     setIsOpen(false)
                   })()
-                }}
-                onUpsell={() => {
-                  setIsOpen(false)
-                  openProModalWithTier('gamer')
                 }}
               />
             ))}

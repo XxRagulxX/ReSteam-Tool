@@ -3,13 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { freeGamesErrorMessageKey } from '../utils/errorMessageKey'
 import { Alert, Button, Skeleton, toast } from '@heroui/react'
 import { SettingsRow } from '@/shared/components/SettingsRow'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { ToggleSwitch } from '@/shared/components/ToggleSwitch'
 import { useFreeGameNotificationsStore } from '@/shared/stores/freeGameNotificationsStore'
-import { useProModalStore } from '@/shared/stores/proModalStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 interface FreeGamesSettingsTabProps {
   onSaveFreeGameNotifications: (enabled: boolean) => Promise<boolean>
@@ -50,9 +46,6 @@ export const FreeGamesSettingsTab = ({
 }: FreeGamesSettingsTabProps) => {
   const { t } = useTranslation()
   const account = useSessionStore(state => state.account)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canAutoRedeem = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   // Live value, not `settings.freeGameNotifications` - `useFreeGamesWatcher` (mounted in
   // DashboardShell) already hydrates this store on app start regardless of whether this modal is
   // ever opened, same split GeneralSettingsTab's antiAway toggle uses.
@@ -128,19 +121,10 @@ export const FreeGamesSettingsTab = ({
       <SettingsRow
         description={t('dashboard.settings.freeGames.autoRedeem.description')}
         showDivider={false}
-        title={
-          <span className='flex items-center gap-2'>
-            {t('dashboard.settings.freeGames.autoRedeem.label')}
-            {!canAutoRedeem && <TierBadge tier='gamer' />}
-          </span>
-        }
+        title={t('dashboard.settings.freeGames.autoRedeem.label')}
       >
         {isLoading ? (
           <Skeleton className='h-8 w-24 rounded-lg' />
-        ) : !canAutoRedeem ? (
-          // Not `isDisabled` - see GeneralSettingsTab's identical gate for why this stays a real,
-          // normal-looking Switch whose `onChange` opens the upsell instead of saving.
-          <ToggleSwitch isSelected={false} onChange={() => openProModalWithTier('gamer')} />
         ) : account?.mode === 'agent' ? (
           <ToggleSwitch
             isSelected={settings?.autoRedeem ?? false}

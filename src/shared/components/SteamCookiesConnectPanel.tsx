@@ -16,20 +16,16 @@ import {
   Typography,
 } from '@heroui/react'
 import { PageBanner, PageBannerArea } from '@/shared/components/dashboard/PageBanner'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { useSavedSteamCookies } from '@/shared/hooks/useSavedSteamCookies'
-import { useProModalStore } from '@/shared/stores/proModalStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { openExternalLink } from '@/shared/utils/links'
 import { showErrorToast } from '@/shared/utils/showErrorToast'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
 // Single source of truth for the Steam Credentials docs link - shared by every surface that shows
 // a "Learn more" button pointing at it (SteamCredentialsTab's own embedded title row, and this
 // component's standalone-variant title row via `showLearnMoreLink`) so the URL only lives in one
 // place.
-export const STEAM_CREDENTIALS_DOCS_URL = 'https://steamgameidler.com/docs/steam-credentials'
+export const STEAM_CREDENTIALS_DOCS_URL = 'https://github.com/XxRagulxX/ReSteam-Tool#readme'
 
 // Where the manual-entry tab's "get your cookies from" note links to - the cookies themselves are
 // only readable from a Steam Community page's own cookie jar, so this just points at the site
@@ -126,11 +122,8 @@ export function SteamCookiesConnectPanel<T extends SteamCookiesLike>({
 }: SteamCookiesConnectPanelProps<T>) {
   const { t } = useTranslation()
   const account = useSessionStore(state => state.account)
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canUseAutomatic = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   const { savedCookies, isLoaded, save, clear } = useSavedSteamCookies<T>()
-  const [method, setMethod] = useState<CookieMethod>(canUseAutomatic ? 'automatic' : 'manual')
+  const [method, setMethod] = useState<CookieMethod>('automatic')
   const [cookiesForm, setCookiesForm] = useState(EMPTY_MANUAL_COOKIES_FORM_VALUE)
   const [prefilledFromSaved, setPrefilledFromSaved] = useState(false)
   const [isClearing, setIsClearing] = useState(false)
@@ -167,13 +160,6 @@ export function SteamCookiesConnectPanel<T extends SteamCookiesLike>({
   // its own result via `onAcquire`/`onConnect` itself instead - see `skipAutoSave`'s doc comment).
   const handleSubmit = async () => {
     if (method === 'automatic') {
-      // Re-checks `canUseAutomatic` here, not just at tab-selection time - `method` is local UI
-      // state that isn't kept in sync with a live subscription downgrade, so a panel left open with
-      // "automatic" already selected across a downgrade could otherwise still submit that path once.
-      if (!canUseAutomatic) {
-        openProModalWithTier('gamer')
-        return
-      }
       const ok = await onConnect(undefined)
       if (ok && showSuccessToast) toast.success(t('common.manualCookies.savedToast'))
       return
@@ -244,11 +230,11 @@ export function SteamCookiesConnectPanel<T extends SteamCookiesLike>({
 
   const isStandalone = variant !== 'embedded'
 
-  // A Gamer-tier agent-mode account never needs cookies: its session is minted automatically, so
+  // An agent-mode account never needs cookies: its session is minted automatically, so
   // the tabs and cookie form don't apply to it (SteamCredentialsTab hides them for the same
   // account). Card Farming/Inventory Manager only show this panel to it when that automatic connect
   // failed (Family View, Steam being down), so it gets just the error and a retry instead.
-  const isAutomaticOnly = isStandalone && account?.mode === 'agent' && canUseAutomatic
+  const isAutomaticOnly = isStandalone && account?.mode === 'agent'
 
   // The intro: what the credentials are for, plus - on the manual tab only, where it's relevant -
   // a second paragraph saying where the cookies come from. Owned here rather than by each host so
@@ -320,20 +306,13 @@ export function SteamCookiesConnectPanel<T extends SteamCookiesLike>({
       <TabsRoot
         selectedKey={method}
         onSelectionChange={key => {
-          if (key === 'automatic' && !canUseAutomatic) {
-            openProModalWithTier('gamer')
-            return
-          }
           setMethod(key as CookieMethod)
         }}
       >
         <TabListContainer>
           <TabList>
-            <Tab className={!canUseAutomatic ? 'opacity-60' : undefined} id='automatic'>
-              <span className='inline-flex items-center gap-1.5'>
-                {automaticTabLabel}
-                {!canUseAutomatic && <TierBadge tier='gamer' />}
-              </span>
+            <Tab id='automatic'>
+              {automaticTabLabel}
               <TabIndicator />
             </Tab>
             <Tab id='manual'>

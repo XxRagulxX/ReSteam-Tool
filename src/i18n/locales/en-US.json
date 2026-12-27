@@ -267,9 +267,6 @@
         "confirmDescription": "This will stop the automation currently running for {{name}} and sign that account out.",
         "error": "Sign-out cleanup didn't fully finish, but you've been signed out."
       },
-      "tier": {
-        "free": "Free"
-      },
       "accountSwitcher": {
         "modeAgent": "Signed in with Steam",
         "modeLocal": "Local Steam client",
@@ -277,8 +274,6 @@
         "steamRequired": "Steam needs to be running to switch to this account",
         "addAccount": {
           "trigger": "Add another account",
-          "capReached_one": "The {{tier}} plan allows {{count}} account signed in with Steam at a time. Sign out of one to add another, or upgrade for more.",
-          "capReached_other": "The {{tier}} plan allows {{count}} accounts signed in with Steam at a time. Sign out of one to add another, or upgrade for more.",
           "capReachedMax": "You've reached the maximum number of accounts that can be signed in with Steam at the same time.",
           "added": "Added {{name}}"
         },
@@ -1226,16 +1221,6 @@
         "apiKeyInvalid": "Steam rejected that API key. Double-check it and try again.",
         "credentialStoreFailed": "Couldn't access your system's secure credential storage to store your API key.",
         "generic": "Something went wrong updating settings. Please try again. ({{code}})"
-      }
-    }
-  },
-  "proMode": {
-    "tier": {
-      "gamer": {
-        "name": "Gamer"
-      },
-      "casual": {
-        "name": "Casual"
       }
     }
   }

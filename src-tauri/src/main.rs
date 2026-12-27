@@ -6,7 +6,7 @@ fn main() {
     // particular before tauri-plugin-single-instance, which would see the running copy and hand
     // this launch over to it instead of running it.
     #[cfg(windows)]
-    if let Some(code) = steam_game_idler_lib::run_elevated_task_from_args() {
+    if let Some(code) = resteam_lib::run_elevated_task_from_args() {
         std::process::exit(code);
     }
 
@@ -70,7 +70,7 @@ fn main() {
         }
     }
 
-    steam_game_idler_lib::run();
+    resteam_lib::run();
 }
 
 /// When running as an AppImage on a system that has its own WebKitGTK 4.1, re-exec once with the

@@ -7,18 +7,11 @@ import { Alert, Button, Modal, Separator, Skeleton, toast } from '@heroui/react'
 import { InputField } from '@/shared/components/InputField'
 import { ModalDragRegion } from '@/shared/components/ModalDragRegion'
 import { SettingsRow } from '@/shared/components/SettingsRow'
-import { TierBadge } from '@/shared/components/TierBadge'
 import { ToggleSwitch } from '@/shared/components/ToggleSwitch'
-import { useProModalStore } from '@/shared/stores/proModalStore'
 import { useSessionStore } from '@/shared/stores/sessionStore'
-import { useSubscriptionStore } from '@/shared/stores/subscriptionStore'
 import { openExternalLink } from '@/shared/utils/links'
-import { hasGamerAccess } from '@/shared/utils/subscriptionAccess'
 
-// Where the "Hours until farmable" description's "Learn more" link goes - the docs page explaining
-// card drop timing, so users curious about the setting land somewhere with a real explanation.
-const CARD_DROP_TIMES_DOCS_URL =
-  'https://steamgameidler.com/docs/features/card-farming/how-it-works'
+const CARD_DROP_TIMES_DOCS_URL = 'https://github.com/XxRagulxX/ReSteam-Tool#readme'
 
 interface CardFarmingSettingsTabProps {
   settings: CardFarmingSettings | null
@@ -54,9 +47,6 @@ export const CardFarmingSettingsTab = ({
   onSave,
 }: CardFarmingSettingsTabProps) => {
   const { t } = useTranslation()
-  const subscriptionTier = useSubscriptionStore(state => state.subscriptionTier)
-  const canAutoFarm = hasGamerAccess(subscriptionTier)
-  const openProModalWithTier = useProModalStore(state => state.openWithTier)
   const account = useSessionStore(state => state.account)
   const isAgentMode = account?.mode === 'agent'
   const [draft, setDraft] = useState<CardFarmingSettings | null>(null)
@@ -175,24 +165,12 @@ export const CardFarmingSettingsTab = ({
 
       <SettingsRow
         description={t('dashboard.cardFarming.settings.autoFarmCards.description')}
-        title={
-          <span className='flex items-center gap-2'>
-            {t('dashboard.cardFarming.settings.autoFarmCards.title')}
-            {!canAutoFarm && <TierBadge tier='gamer' />}
-          </span>
-        }
+        title={t('dashboard.cardFarming.settings.autoFarmCards.title')}
       >
-        {canAutoFarm ? (
-          <ToggleSwitch
-            isSelected={draft.autoFarmCards}
-            onChange={value => commit({ ...draft, autoFarmCards: value })}
-          />
-        ) : (
-          // Not `isDisabled` - see AchievementUnlockerSettingsTab's identical `multipleGames` gate
-          // for why this stays a real, normal-looking Switch whose `onChange` opens the upsell
-          // instead of saving.
-          <ToggleSwitch isSelected={false} onChange={() => openProModalWithTier('gamer')} />
-        )}
+        <ToggleSwitch
+          isSelected={draft.autoFarmCards}
+          onChange={value => commit({ ...draft, autoFarmCards: value })}
+        />
       </SettingsRow>
 
       {/* Agent-mode only - no purchase-date data exists for a CLI-mode account, so the row is
