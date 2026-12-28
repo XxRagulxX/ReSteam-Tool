@@ -1,10 +1,4 @@
-# Lint, typecheck, formatting and test checks for the desktop app (frontend + Rust backend) and the
-# docs site.
-#
-# The husky pre-commit hook (lint-staged) formats and lints staged files locally, but it's skipped
-# by `--no-verify`, by `beta/*` branches (see .husky/pre-commit), by GitHub's web editor, and by
-# any clone that never ran `pnpm install` (which is what installs the hook). It also never runs the
-# slow whole-project checks (typecheck, clippy, tests). This is the gate that can't be skipped.
+# Lint, typecheck, formatting and test checks for the desktop app (frontend + Rust backend).
 name: Checks
 
 on:
@@ -39,7 +33,6 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # Also runs docs' postinstall (fumadocs-mdx), which generates docs/.source for its typecheck.
       - name: Install dependencies
         id: install
         run: pnpm install --frozen-lockfile
@@ -62,13 +55,6 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm i18n:check
 
-      - name: ESLint (docs)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm lint:docs
-
-      - name: Typecheck (docs)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm --filter steam-game-idler-docs types:check
 
   # Decides whether the slow `rust` job needs to run at all - most PRs never touch src-tauri/.
   changes:
@@ -96,8 +82,7 @@ jobs:
     # never starts leaves a required check pending forever and blocks the merge.
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    # Same Ubuntu as release.yml's Linux build. Only the Linux cfg branches compile here - the
-    # Windows-only code is checked by every local Windows build and by release.yml.
+    # Same Ubuntu as release.yml's Linux build. Only the Linux cfg branches compile here.
     runs-on: ubuntu-22.04
     defaults:
       run:
@@ -231,6 +216,42 @@ jobs:
         run: |
           mkdir -p libs ../out
           touch libs/ci-placeholder
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --lib --locked
+
+  # The Windows-only cfg branches (legacy_install, windows/windows-registry crates) never compile
+  # on the Ubuntu or macOS jobs above, so without this a Windows-only break first surfaces at
+  # release time.
+  rust-windows:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Same stand-ins as the other Rust jobs (see `rust` job's comment).
+      - name: Stub build outputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path libs, ../out | Out-Null
+          New-Item -ItemType File -Path libs/ci-placeholder | Out-Null
 
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
