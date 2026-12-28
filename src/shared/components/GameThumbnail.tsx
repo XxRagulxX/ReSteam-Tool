@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { GameArtPlaceholder } from '@/shared/components/GameArtPlaceholder'
 
 interface GameThumbnailProps {
@@ -8,7 +8,7 @@ interface GameThumbnailProps {
   children?: ReactNode
 }
 
-export const GameThumbnail = ({ appId, name, children }: GameThumbnailProps) => {
+export const GameThumbnail = memo(({ appId, name, children }: GameThumbnailProps) => {
   const [imageFailed, setImageFailed] = useState(false)
 
   return (
@@ -28,4 +28,4 @@ export const GameThumbnail = ({ appId, name, children }: GameThumbnailProps) => 
       {children}
     </div>
   )
-}
+})

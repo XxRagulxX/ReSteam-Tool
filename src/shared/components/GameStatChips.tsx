@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbClockHour4, TbTrophyFilled } from 'react-icons/tb'
 import { cn } from '@heroui/react'
+import { useShallow } from 'zustand/react/shallow'
 import { useGamesListStore } from '@/shared/stores/gamesListStore'
 
 interface GameStatChipsProps {
@@ -70,12 +71,22 @@ export const PlaytimeChip = ({ minutes }: { minutes: number }) => {
 // playtime yet, a game without achievements, or achievement counts that haven't loaded (Local
 // Sign-in only gets them with the user's own Steam Web API key).
 export const GameStatChips = ({ appId, showPlaytime, isSelected }: GameStatChipsProps) => {
-  const game = useGamesListStore(state => state.games.find(g => g.appId === appId))
-  if (!game) return null
+  // useShallow extracts primitives so this only re-renders when the specific game's stats change,
+  // not every time the full games array is replaced (e.g. on a background refresh).
+  const stats = useGamesListStore(
+    useShallow(state => {
+      const game = state.games.find(g => g.appId === appId)
+      if (!game) return null
+      return {
+        playtime: game.playtimeForeverMinutes,
+        unlocked: game.achievementsUnlocked,
+        total: game.achievementsTotal,
+      }
+    }),
+  )
+  if (!stats) return null
 
-  const playtime = game.playtimeForeverMinutes
-  const unlocked = game.achievementsUnlocked
-  const total = game.achievementsTotal
+  const { playtime, unlocked, total } = stats
   const hasAchievements = unlocked !== null && total !== null && total > 0
   const isComplete = hasAchievements && unlocked >= total
 
