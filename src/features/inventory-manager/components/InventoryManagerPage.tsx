@@ -1,11 +1,13 @@
 import type { BadgeCraftRequest, CraftableBadge, InventoryItem, PriceData } from '../types'
 import type { FilterKey } from './InventoryFilterPanel'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbHammer, TbRefresh } from 'react-icons/tb'
 import { useNavigate } from 'react-router-dom'
 import { useBadgeCrafting } from '../hooks/useBadgeCrafting'
 import { useInventory } from '../hooks/useInventory'
+import { useInventoryFiltering } from '../hooks/useInventoryFiltering'
+import { useInventorySelection } from '../hooks/useInventorySelection'
 import { useLockedItems } from '../hooks/useLockedItems'
 import { getCurrencyDecimalPlaces } from '../utils/currency'
 import { errorMessageKey } from '../utils/errorMessageKey'
@@ -40,19 +42,6 @@ import { useSessionStore } from '@/shared/stores/sessionStore'
 import { useSettingsModalStore } from '@/shared/stores/settingsModalStore'
 import { useSortPreferencesStore } from '@/shared/stores/sortPreferencesStore'
 import { switchViewWithTransition } from '@/shared/utils/pageTransition'
-
-// Manual "fetch price" clicks only (see handleOpenPriceModal) - bulk flows (sellCandidates) call
-// fetchItemPrice directly and are already spaced out server-side via settings.sellDelay, so this
-// doesn't gate them. Mirrors `main`'s PriceData.tsx cooldown, which had the same scope.
-const PRICE_FETCH_COOLDOWN_MS = 5_000
-
-const TYPE_FILTER_TO_ITEM_TYPE: Partial<Record<FilterKey, string>> = {
-  cards: 'item_class_2',
-  backgrounds: 'item_class_3',
-  emoticons: 'item_class_4',
-  boosters: 'item_class_5',
-  sale: 'item_class_10',
-}
 
 type InventoryTab = 'items' | 'badges'
 
@@ -123,14 +112,32 @@ export const InventoryManagerPage = () => {
   const sortStyle = useSortPreferencesStore(state => state.inventory)
   const setSortPreference = useSortPreferencesStore(state => state.setSortPreference)
   const [filterValues, setFilterValues] = useState<Set<FilterKey>>(new Set())
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, number>>({})
-  const [priceModalAssetId, setPriceModalAssetId] = useState<string | null>(null)
   const [isSellingAll, setIsSellingAll] = useState(false)
   const [isSellingDupes, setIsSellingDupes] = useState(false)
-  // Client-side rate-limit guard for the manual "fetch price" button - a plain ref (not state; a
-  // cooldown tick shouldn't cause a re-render), read/written only inside handleOpenPriceModal.
-  const priceFetchCooldownUntilRef = useRef(0)
+
+  const {
+    selectedIds,
+    priceDrafts,
+    priceModalAssetId,
+    setPriceModalAssetId,
+    selectedCount,
+    priceModalItem,
+    toggleSelect,
+    setPriceDraft,
+    handleOpenPriceModal,
+    handlePickPrice,
+    clearSelection,
+    removeFromSelection,
+  } = useInventorySelection({ items, fetchItemPrice })
+
+  const { filteredItems, sortedItems, dupeCandidates } = useInventoryFiltering({
+    items,
+    searchQuery,
+    filterValues,
+    sortStyle,
+    isLocked,
+    selectedIds,
+  })
 
   useEffect(() => {
     if (!account) {
@@ -149,156 +156,6 @@ export const InventoryManagerPage = () => {
     }
     wasSettingsModalOpenRef.current = isSettingsModalOpen
   }, [isSettingsModalOpen, refreshSettings])
-
-  const filteredItems = useMemo(() => {
-    let list = items
-
-    const query = searchQuery.trim().toLowerCase()
-    if (query) {
-      list = list.filter(
-        item =>
-          item.fullName.toLowerCase().includes(query) || item.appName.toLowerCase().includes(query),
-      )
-    }
-
-    if (!filterValues.has('locked')) {
-      list = list.filter(item => !isLocked(item.assetid))
-    }
-
-    if (filterValues.size === 0) return list
-
-    const dupeCounts: Record<string, number> = {}
-    if (filterValues.has('dupes')) {
-      for (const item of list) {
-        dupeCounts[item.marketHashName] = (dupeCounts[item.marketHashName] ?? 0) + 1
-      }
-    }
-
-    const activeTypeFilters = (Object.keys(TYPE_FILTER_TO_ITEM_TYPE) as FilterKey[]).filter(key =>
-      filterValues.has(key),
-    )
-    const hasTypeFilter = activeTypeFilters.length > 0 || filterValues.has('foil')
-
-    return list.filter(item => {
-      if (hasTypeFilter) {
-        const matchesType = activeTypeFilters.some(
-          key => item.itemType === TYPE_FILTER_TO_ITEM_TYPE[key],
-        )
-        const matchesFoil = filterValues.has('foil') && item.foil
-        if (!matchesType && !matchesFoil) return false
-      }
-      if (filterValues.has('badge') && !(item.badgeLevel > 0)) return false
-      if (filterValues.has('dupes') && !(dupeCounts[item.marketHashName] > 1)) return false
-      if (filterValues.has('locked') && !isLocked(item.assetid)) return false
-      // Just the items ticked for "List selected", to review them before listing. Live, so
-      // unticking one here drops it from view straight away.
-      if (filterValues.has('selected') && !selectedIds.has(item.assetid)) return false
-      return true
-    })
-  }, [items, searchQuery, filterValues, isLocked, selectedIds])
-
-  const sortedItems = useMemo(() => {
-    const list = [...filteredItems]
-    switch (sortStyle) {
-      case 'name-asc':
-        return list.sort((a, b) => a.fullName.localeCompare(b.fullName))
-      case 'name-desc':
-        return list.sort((a, b) => b.fullName.localeCompare(a.fullName))
-      case 'game-asc':
-        return list.sort((a, b) => a.appName.localeCompare(b.appName))
-      case 'game-desc':
-        return list.sort((a, b) => b.appName.localeCompare(a.appName))
-      case 'badge-desc':
-        return list.sort((a, b) => (b.badgeLevel || 0) - (a.badgeLevel || 0))
-      default:
-        return list
-    }
-  }, [filteredItems, sortStyle])
-
-  // Duplicate detection ignores active filters/search (a distinct, global "clean up my inventory"
-  // action, not scoped to whatever's currently being browsed) and locked items (locking an item is
-  // this feature's one "never sell this automatically" affordance) - mirrors `main`'s
-  // `handleSellAllDupes`, which also groups the full list rather than the filtered view.
-  const dupeCandidates = useMemo(() => {
-    const groups = new Map<string, InventoryItem[]>()
-    for (const item of items) {
-      if (isLocked(item.assetid)) continue
-      const group = groups.get(item.marketHashName) ?? []
-      group.push(item)
-      groups.set(item.marketHashName, group)
-    }
-    const dupes: InventoryItem[] = []
-    for (const group of groups.values()) {
-      if (group.length > 1) dupes.push(...group.slice(1))
-    }
-    return dupes
-  }, [items, isLocked])
-
-  const selectedCount = useMemo(
-    () => Array.from(selectedIds).filter(id => (priceDrafts[id] ?? 0) > 0).length,
-    [selectedIds, priceDrafts],
-  )
-
-  const priceModalItem = priceModalAssetId
-    ? (items.find(item => item.assetid === priceModalAssetId) ?? null)
-    : null
-
-  const toggleSelect = useCallback((assetid: string) => {
-    setSelectedIds(prev => {
-      const next = new Set(prev)
-      if (next.has(assetid)) {
-        next.delete(assetid)
-      } else {
-        next.add(assetid)
-      }
-      return next
-    })
-  }, [])
-
-  const setPriceDraft = useCallback((assetid: string, value: number) => {
-    setPriceDrafts(prev => ({ ...prev, [assetid]: value }))
-    setSelectedIds(prev => {
-      const next = new Set(prev)
-      if (value > 0) {
-        next.add(assetid)
-      } else {
-        next.delete(assetid)
-      }
-      return next
-    })
-  }, [])
-
-  // A cached price skips the cooldown entirely (just opens the modal on already-fetched data) -
-  // mirrors `main`'s PriceData.tsx handleFetchPrice, including not opening the modal at all while
-  // on cooldown (nothing to show yet, and opening-then-immediately-closing on the next real fetch
-  // reads as a glitch).
-  const handleOpenPriceModal = useCallback(
-    (item: InventoryItem) => {
-      if (item.priceData) {
-        setPriceModalAssetId(item.assetid)
-        return
-      }
-      const now = Date.now()
-      if (now < priceFetchCooldownUntilRef.current) {
-        const secondsLeft = Math.ceil((priceFetchCooldownUntilRef.current - now) / 1000)
-        toast.warning(
-          t('dashboard.inventoryManager.toasts.priceFetchCooldown', { seconds: secondsLeft }),
-        )
-        return
-      }
-      priceFetchCooldownUntilRef.current = now + PRICE_FETCH_COOLDOWN_MS
-      setPriceModalAssetId(item.assetid)
-      fetchItemPrice(item)
-    },
-    [fetchItemPrice, t],
-  )
-
-  const handlePickPrice = useCallback(
-    (price: number) => {
-      if (priceModalAssetId) setPriceDraft(priceModalAssetId, price)
-    },
-    [priceModalAssetId, setPriceDraft],
-  )
 
   // Mirrors `main`'s handleSellSingleCard: a lock re-check (an item can be locked after being
   // priced/selected but before this fires) and priceAdjustment/sellLimit enforcement apply to every
@@ -325,18 +182,9 @@ export const InventoryManagerPage = () => {
         return
       }
       await listItems([[item.assetid, adjustedPrice.toFixed(currencyDecimalPlaces)]])
-      setPriceDrafts(prev => {
-        const next = { ...prev }
-        delete next[item.assetid]
-        return next
-      })
-      setSelectedIds(prev => {
-        const next = new Set(prev)
-        next.delete(item.assetid)
-        return next
-      })
+      removeFromSelection([item.assetid])
     },
-    [priceDrafts, listItems, currencyDecimalPlaces, isLocked, settings, t],
+    [priceDrafts, listItems, currencyDecimalPlaces, isLocked, settings, t, removeFromSelection],
   )
 
   const handleListSelected = useCallback(async () => {
@@ -372,9 +220,8 @@ export const InventoryManagerPage = () => {
       return
     }
     await listItems(pairs, settings?.sellDelay)
-    setPriceDrafts({})
-    setSelectedIds(new Set())
-  }, [selectedIds, priceDrafts, listItems, settings, isLocked, currencyDecimalPlaces, t])
+    clearSelection()
+  }, [selectedIds, priceDrafts, listItems, settings, isLocked, currencyDecimalPlaces, t, clearSelection])
 
   // Shared by "List all" (candidates = the currently filtered view, matching `main`'s own scoping)
   // and "List dupes" (candidates = dupeCandidates, ignores filters). A user-entered `priceDrafts`
@@ -441,18 +288,9 @@ export const InventoryManagerPage = () => {
         return
       }
       await listItems(pairs, settings.sellDelay)
-      setPriceDrafts(prev => {
-        const next = { ...prev }
-        for (const id of listedIds) delete next[id]
-        return next
-      })
-      setSelectedIds(prev => {
-        const next = new Set(prev)
-        for (const id of listedIds) next.delete(id)
-        return next
-      })
+      removeFromSelection(listedIds)
     },
-    [settings, isLocked, priceDrafts, fetchItemPrice, listItems, t, currencyDecimalPlaces],
+    [settings, isLocked, priceDrafts, fetchItemPrice, listItems, t, currencyDecimalPlaces, removeFromSelection],
   )
 
   const handleSellAll = useCallback(async () => {
