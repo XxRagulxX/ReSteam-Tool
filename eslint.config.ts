@@ -18,7 +18,14 @@ const compat = new FlatCompat({
 
 const config = [
   {
-    ignores: ['dist/**/*', 'node_modules/**/*', 'src-tauri/**/*', '*.d.ts'],
+    ignores: [
+      'dist/**/*',
+      'node_modules/**/*',
+      'src-tauri/**/*',
+      '*.d.ts',
+      '.next/**/*',
+      'out/**/*',
+    ],
   },
   ...compat.extends('plugin:@typescript-eslint/recommended'),
   {
