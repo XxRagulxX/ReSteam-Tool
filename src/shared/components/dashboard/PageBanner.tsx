@@ -67,7 +67,7 @@ export const PageBannerPreview = ({ title, count, action, children }: PageBanner
 )
 
 // A large banner standing in for a page with nothing to show, explaining why it's empty and what to
-// do about it rather than leaving a line of text in an empty page. Wears the Go Pro card's turning
+// do about it rather than leaving a line of text in an empty page. Uses the same
 // rainbow rim and glow (globals.css `.page-banner`), so it reads as part of the same brand language.
 export const PageBanner = ({ title, description, actions, art, children }: PageBannerProps) => {
   const forceReducedMotion = usePlatformStore(state => state.forceReducedMotion) === true

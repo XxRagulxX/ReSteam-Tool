@@ -14,8 +14,7 @@ import { useSearchStore } from '@/shared/stores/searchStore'
 // group does, so it stays put at one fixed position regardless of sidebar state.
 //
 // Narrower (`w-56`) below the `lg` breakpoint (1024px) rather than collapsing to an icon-only
-// trigger - an icon-only form was only needed while the titlebar's left group also held the Go Pro
-// pill (since moved to the sidebar, see GoPro.tsx). Sized for the worst case: at the window's
+// trigger. Sized for the worst case: at the window's
 // `minWidth` (920px, tauri.conf.json) with the sidebar expanded (it auto-collapses at this same
 // breakpoint - see sidebarStore's `NARROW_WINDOW_QUERY` - but can still be expanded manually), the
 // left group is 304px

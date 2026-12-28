@@ -10,7 +10,7 @@ import { searchFaq } from '@/shared/search/fuzzySearch'
 import { openExternalLink } from '@/shared/utils/links'
 
 // Settings > Help: the app's FAQ, sectioned by feature, with a search over its text. One answer stays
-// open at a time, as in the Go Pro modal. The FAQ itself is English-only on purpose (see
+// open at a time. The FAQ itself is English-only on purpose (see
 // helpSections.ts), while the controls around it are translated like the rest of the app.
 export const HelpSettingsTab = () => {
   const { t } = useTranslation()
@@ -46,7 +46,6 @@ export const HelpSettingsTab = () => {
       isOpen={openId === item.id}
       key={item.id}
       q={item.question}
-      variant='settings'
       onToggle={() => setOpenId(openId === item.id ? null : item.id)}
     />
   )

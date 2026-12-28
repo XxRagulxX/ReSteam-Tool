@@ -6,8 +6,7 @@ import { FONT_CSS_VARS, FONT_SIZE_SCALE } from './font'
 // (and, where applicable, `--font-size-scale`'s) inline override, so the first frame already shows
 // the right font at the right size instead of flashing `inter` and then correcting once
 // `useFont.ts` finishes its own `get_settings` round trip. Mirrors `themeInitScript.ts` exactly,
-// including being provisional (no tier check happens this early - `useFont.ts` reconciles against
-// the real settings + subscription tier once mounted).
+// including being provisional (no tier check happens this early).
 export function buildFontInitScript() {
   const varsJson = JSON.stringify(FONT_CSS_VARS)
   const scaleJson = JSON.stringify(FONT_SIZE_SCALE)

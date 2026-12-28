@@ -6,8 +6,8 @@ import { clearLegacyMigrationData } from '@/shared/utils/update'
 // Companion to the Rust-side `legacy_migration` module: that side wipes the on-disk cache
 // directory once, before the webview even loads, for anyone upgrading from any pre-6.0.0 release
 // (or a fresh install - both are safe, see its doc comment). This hook is the other half - a
-// one-time `localStorage`/`sessionStorage` clear (preserving `licenseKey` only, see
-// `clearLegacyMigrationData`), gated by `was_legacy_migration_performed` so it only runs on the
+// one-time `localStorage`/`sessionStorage` clear (see `clearLegacyMigrationData`),
+// gated by `was_legacy_migration_performed` so it only runs on the
 // exact launch the backend just migrated, and skipped unless the profile really holds pre-6.0.0 data.
 export function useLegacyMigrationCleanup() {
   const ran = useRef(false)

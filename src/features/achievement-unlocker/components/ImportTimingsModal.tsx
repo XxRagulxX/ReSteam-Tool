@@ -10,9 +10,6 @@ interface ImportTimingsModalProps {
   onImport: (steamInput: string) => Promise<boolean>
 }
 
-// Gamer-tier gated by its one caller (AchievementOrderOverlay's button that opens this) - this
-// modal itself has no tier awareness, same "gate at the one call site" convention every other
-// Pro-tier gate in this codebase already follows.
 export const ImportTimingsModal = ({
   isOpen,
   isImporting,
