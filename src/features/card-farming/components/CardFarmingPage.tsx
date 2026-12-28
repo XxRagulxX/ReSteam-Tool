@@ -1,17 +1,18 @@
-import type { CardFarmingSettings, GameWithDrops } from '../types'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { GameWithDrops } from '../types'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RiSearchLine } from 'react-icons/ri'
 import { TbPlayerPlayFilled, TbPlayerStopFilled, TbSettings } from 'react-icons/tb'
 import { useNavigate } from 'react-router-dom'
 import { useCardFarming } from '../hooks/useCardFarming'
 import { useCardFarmingBlacklist } from '../hooks/useCardFarmingBlacklist'
+import { useCardFarmingBrowse } from '../hooks/useCardFarmingBrowse'
+import { useCardFarmingThreshold } from '../hooks/useCardFarmingThreshold'
 import { useCardFarmingWhitelist } from '../hooks/useCardFarmingWhitelist'
 import { errorMessageKey } from '../utils/errorMessageKey'
 import {
   CARD_FARMING_SORT_LABEL_KEYS,
   CARD_FARMING_SORT_STYLES,
-  sortGamesWithDrops,
 } from '../utils/sortGamesWithDrops'
 import { CardFarmingBlacklistGrid } from './CardFarmingBlacklistGrid'
 import { CardFarmingBrowseGrid } from './CardFarmingBrowseGrid'
@@ -44,13 +45,11 @@ import { GameListTabPanel } from '@/shared/components/GameListTabPanel'
 import { GameSortSelect } from '@/shared/components/GameSortSelect'
 import { RunScreen } from '@/shared/components/running/RunScreen'
 import { useAutoConnectSteamCookies } from '@/shared/hooks/useAutoConnectSteamCookies'
-import { searchGames } from '@/shared/search/fuzzySearch'
 import { useCardFarmingStore } from '@/shared/stores/cardFarmingStore'
 import { useSearchStore } from '@/shared/stores/searchStore'
 import { getAccountKey, useSessionStore } from '@/shared/stores/sessionStore'
 import { useSettingsModalStore } from '@/shared/stores/settingsModalStore'
 import { useSortPreferencesStore } from '@/shared/stores/sortPreferencesStore'
-import { invoke } from '@/shared/utils/invoke'
 import { switchViewWithTransition } from '@/shared/utils/pageTransition'
 
 type CardFarmingTab = 'browse' | 'whitelist' | 'blacklist'
@@ -138,10 +137,9 @@ export const CardFarmingPage = () => {
   const [confirmClearTarget, setConfirmClearTarget] = useState<'whitelist' | 'blacklist' | null>(
     null,
   )
-  // Only used to label CardFarmingProgressView's queue rows ("accumulating" vs "waiting its turn")
-  // - a passive display concern, not something Start/farming logic needs, since scope/phase
-  // resolution is entirely backend-internal now (see `card_farming::manager`'s module doc comment).
-  const [hoursUntilFarmable, setHoursUntilFarmable] = useState<number | undefined>(undefined)
+  // Only used to label queue rows ("accumulating" vs "waiting its turn") - phase/scope logic is
+  // entirely backend-internal (see `card_farming::manager`'s module doc comment).
+  const { hoursUntilFarmable } = useCardFarmingThreshold()
   // Global search filters only the "browse" tab's `browseGames` array - mirrors FavoritesPage's/
   // AchievementUnlockerPage's browse-tab-only wiring.
   const searchQuery = useSearchStore(state => state.queries.cardFarming ?? '')
@@ -150,20 +148,8 @@ export const CardFarmingPage = () => {
   // GamesPage.tsx's identical wiring.
   const sortStyle = useSortPreferencesStore(state => state.cardFarming)
   const setSortStyle = useSortPreferencesStore(state => state.setSortPreference)
-  const sortedBrowseGames = useMemo(
-    () => sortGamesWithDrops(browseGames, sortStyle),
-    [browseGames, sortStyle],
-  )
-  // Searched after sorting - see GamesPage.tsx's `filteredGames`.
-  const filteredBrowseGames = useMemo(
-    () => searchGames(sortedBrowseGames, searchQuery),
-    [sortedBrowseGames, searchQuery],
-  )
-  const whitelistedAppIds = useMemo(() => new Set(whitelist.map(game => game.appId)), [whitelist])
-  const dropsByAppId = useMemo(
-    () => new Map([...browseGames, ...blacklistedDropGames].map(game => [game.appId, game])),
-    [browseGames, blacklistedDropGames],
-  )
+  const { sortedBrowseGames, filteredBrowseGames, whitelistedAppIds, dropsByAppId } =
+    useCardFarmingBrowse({ browseGames, blacklistedDropGames, whitelist, sortStyle, searchQuery })
   // Connect-time failures (a bad cookie paste, or the connect panel's own automatic-path failure)
   // render inline inside CardFarmingStartPanel's errorSlot instead - see that component's doc
   // comment - so this page-level banner only needs to cover errors reachable while already
@@ -179,33 +165,6 @@ export const CardFarmingPage = () => {
       navigate('/', { replace: true })
     }
   }, [account, navigate])
-
-  const refreshHoursUntilFarmable = useCallback(async () => {
-    if (!account) return
-    try {
-      const settings = await invoke<CardFarmingSettings>('get_card_farming_settings', { account })
-      setHoursUntilFarmable(settings.hoursUntilFarmable)
-    } catch (error) {
-      console.error('Error in (get_card_farming_settings):', error)
-    }
-  }, [account])
-
-  useEffect(() => {
-    refreshHoursUntilFarmable()
-  }, [refreshHoursUntilFarmable])
-
-  // The Settings modal is an overlay (see useSettingsModalStore's doc comment), not a route change,
-  // so this page never remounts while it's open - re-read the threshold on the falling edge (modal
-  // just closed), mirroring InventoryManagerPage's identical wiring, so a change saved from the
-  // modal is reflected immediately in the queue-row labels.
-  const isSettingsModalOpen = useSettingsModalStore(state => state.isOpen)
-  const wasSettingsModalOpenRef = useRef(false)
-  useEffect(() => {
-    if (wasSettingsModalOpenRef.current && !isSettingsModalOpen) {
-      refreshHoursUntilFarmable()
-    }
-    wasSettingsModalOpenRef.current = isSettingsModalOpen
-  }, [isSettingsModalOpen, refreshHoursUntilFarmable])
 
   // See this component's doc comment for why blacklisting also cleans up `browseGames`/`whitelist`
   // locally rather than waiting on a refetch.
