@@ -1,5 +1,4 @@
 import type { BootstrapPhase } from '@/shared/hooks/useSessionBootstrap'
-import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Toast } from '@heroui/react'
@@ -20,9 +19,7 @@ import { DashboardShell } from '@/shared/components/dashboard/DashboardShell'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { FullscreenLoader } from '@/shared/components/FullscreenLoader'
 import { LinuxResizeHandles } from '@/shared/components/LinuxResizeHandles'
-import { SplashScreen } from '@/shared/components/SplashScreen'
 import { Titlebar } from '@/shared/components/titlebar/Titlebar'
-import { VersionPolicyDialog } from '@/shared/components/VersionPolicyDialog'
 import { useAppReady } from '@/shared/hooks/useAppReady'
 import { useContextMenu } from '@/shared/hooks/useContextMenu'
 import { useGlobalErrorLogging } from '@/shared/hooks/useGlobalErrorLogging'
@@ -30,9 +27,7 @@ import { useLegacyMigrationCleanup } from '@/shared/hooks/useLegacyMigrationClea
 import { usePlatform } from '@/shared/hooks/usePlatform'
 import { useSessionBootstrap } from '@/shared/hooks/useSessionBootstrap'
 import { useTraySync } from '@/shared/hooks/useTraySync'
-import { useVersionPolicy } from '@/shared/hooks/useVersionPolicy'
 import { useZoomControls } from '@/shared/hooks/useZoomControls'
-import { useVersionPolicyStore } from '@/shared/stores/versionPolicyStore'
 import { useFont } from '@/shared/theme/useFont'
 import { useTheme } from '@/shared/theme/useTheme'
 
@@ -55,46 +50,6 @@ const IndexPage = () => {
   )
 }
 
-const App = () => {
-  useAppReady()
-  useGlobalErrorLogging()
-  const versionStatus = useVersionPolicy()
-  const [bootstrapPhase, setBootstrapPhase] = useState<BootstrapPhase>('checking')
-
-  let content: ReactNode
-  if (versionStatus === 'checking') {
-    content = (
-      <>
-        <LinuxResizeHandles />
-        <Titlebar minimal />
-      </>
-    )
-  } else if (versionStatus === 'unsupported') {
-    content = (
-      <>
-        <LinuxResizeHandles />
-        <Titlebar minimal />
-        <SplashScreen className='z-0'>{null}</SplashScreen>
-        <VersionPolicyDialog variant='unsupported' />
-      </>
-    )
-  } else {
-    content = <AppContent onBootstrapPhaseChange={setBootstrapPhase} />
-  }
-
-  return (
-    <>
-      {content}
-      <FullscreenLoader
-        visible={
-          versionStatus === 'checking' ||
-          (versionStatus !== 'unsupported' && bootstrapPhase === 'checking')
-        }
-      />
-    </>
-  )
-}
-
 interface AppContentProps {
   onBootstrapPhaseChange: (phase: BootstrapPhase) => void
 }
@@ -110,9 +65,6 @@ const AppContent = ({ onBootstrapPhaseChange }: AppContentProps) => {
   useFont()
   useContextMenu()
   useTraySync()
-  const showOutdatedPrompt = useVersionPolicyStore(
-    state => state.status === 'outdated' && !state.outdatedDismissed,
-  )
 
   return (
     <>
@@ -120,7 +72,6 @@ const AppContent = ({ onBootstrapPhaseChange }: AppContentProps) => {
       <ContextMenu />
       <LinuxResizeHandles />
       <Titlebar minimal={bootstrapPhase === 'checking'} />
-      {showOutdatedPrompt && <VersionPolicyDialog variant='outdated' />}
       {bootstrapPhase !== 'checking' && (
         <Routes>
           <Route element={<IndexPage />} path='/' />
@@ -145,6 +96,19 @@ const AppContent = ({ onBootstrapPhaseChange }: AppContentProps) => {
           />
         </Routes>
       )}
+    </>
+  )
+}
+
+const App = () => {
+  useAppReady()
+  useGlobalErrorLogging()
+  const [bootstrapPhase, setBootstrapPhase] = useState<BootstrapPhase>('checking')
+
+  return (
+    <>
+      <AppContent onBootstrapPhaseChange={setBootstrapPhase} />
+      <FullscreenLoader visible={bootstrapPhase === 'checking'} />
     </>
   )
 }

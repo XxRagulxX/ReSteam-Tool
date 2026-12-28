@@ -18,7 +18,6 @@ import {
   toast,
   Typography,
 } from '@heroui/react'
-import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { SettingsRow } from '@/shared/components/SettingsRow'
 import { ToggleSwitch } from '@/shared/components/ToggleSwitch'
 import { useAccountSummaryStore } from '@/shared/stores/accountSummaryStore'
@@ -361,13 +360,6 @@ export const GeneralSettingsTab = ({
           )}
         </div>
       )}
-
-      <SettingsRow
-        description={t('dashboard.settings.general.language.description')}
-        title={t('dashboard.settings.general.language.label')}
-      >
-        <LanguageSwitch />
-      </SettingsRow>
 
       {/* CLI-mode only - pokes the real local Steam client's own AFK detection
           (`useAntiAwayStatus.ts`), which agent mode has none of (no local client, no OS-level idle

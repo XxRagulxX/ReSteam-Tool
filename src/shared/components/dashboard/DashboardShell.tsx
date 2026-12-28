@@ -15,7 +15,6 @@ import { useAchievementProgressSync } from '@/features/games-list/hooks/useAchie
 import { useGamesListSync } from '@/features/games-list/hooks/useGamesListSync'
 import { useIdlingSync } from '@/features/idling/hooks/useIdlingSync'
 import { SettingsModal } from '@/features/settings/components/SettingsModal'
-import { Banner } from '@/shared/components/Banner'
 import { CustomBackground } from '@/shared/components/CustomBackground'
 import { GlobalSearchModal } from '@/shared/components/search/GlobalSearchModal'
 import { SteamWarning } from '@/shared/components/SteamWarning'
@@ -86,7 +85,6 @@ export const DashboardShell = ({ children }: DashboardShellProps) => {
       <AchievementOrderOverlay />
       <GlobalSearchModal />
       <SteamWarning />
-      <Banner />
 
       {/*
         No achievement-unlocker running-state overlay here - card farming already proved the

@@ -147,9 +147,6 @@ pub enum AppError {
     #[error("failed to read/write settings.json: {0}")]
     SettingsIo(String),
 
-    #[error("failed to read a stable device identifier: {0}")]
-    DeviceFingerprint(String),
-
     /// Renamed from `CardFarmingSessionFailed` when the Steam Community session/cookie-acquisition
     /// logic it backs moved out of `card_farming` into the shared `steam_community` module (see
     /// that module's doc comment) - `inventory` now surfaces this too, not just card farming.
@@ -311,7 +308,6 @@ impl AppError {
             AppError::StoreLogoutFailed(_) => "store_logout_failed".to_string(),
             AppError::FreeGamesSettingsIo(_) => "free_games_settings_io_failed".to_string(),
             AppError::SettingsIo(_) => "settings_io_failed".to_string(),
-            AppError::DeviceFingerprint(_) => "device_fingerprint_failed".to_string(),
             AppError::SteamCommunitySessionFailed(_) => {
                 "steam_community_session_failed".to_string()
             }

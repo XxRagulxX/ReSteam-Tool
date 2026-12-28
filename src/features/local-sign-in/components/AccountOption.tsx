@@ -2,7 +2,7 @@ import type { SteamAccount } from '../types'
 import { useTranslation } from 'react-i18next'
 import { TbCheck } from 'react-icons/tb'
 import { Avatar, Radio, Skeleton } from '@heroui/react'
-import { timeAgo } from '@/shared/hooks/useNotifications'
+import { timeAgo } from '@/shared/utils/time'
 
 interface AccountOptionProps {
   account: SteamAccount

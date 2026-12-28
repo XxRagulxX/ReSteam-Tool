@@ -82,9 +82,7 @@
       "gameNotOwned": "The Steam account signed in on this PC doesn't own this game.",
       "steamGameUnavailable": "Steam wouldn't load this game right now. If it's shared through Steam Families, another user may be playing it. Try again once they've stopped."
     },
-    "notifications": "Notifications",
     "menu": "Menu",
-    "needHelp": "Need help?",
     "learnMore": "Learn more",
     "status": {
       "saved": "Saved",
@@ -116,38 +114,6 @@
     "noGamesQueued": "No games queued",
     "completedThisSessionCount": "Completed this session ({{count}})",
     "appName": "ReSteam"
-  },
-  "versionPolicy": {
-    "outdated": {
-      "title": "Update recommended",
-      "description": "This version of ReSteam will stop working soon. Update now to keep using it without interruption."
-    },
-    "unsupported": {
-      "title": "Update required",
-      "description": "This version of ReSteam is no longer supported. Update to the latest version to continue using the app."
-    },
-    "currentVersion": "Your version: {{version}}",
-    "downloadUpdate": "Download update",
-    "remindLater": "Remind me later"
-  },
-  "notifications": {
-    "markAllRead": "Mark all as read",
-    "unread": "Unread",
-    "read": "Read",
-    "open": "Open",
-    "caughtUp": "You're all caught up",
-    "caughtUpDescription": "Nothing new. Older notifications are under Read.",
-    "noneRead": "No read notifications",
-    "noneReadDescription": "Notifications you've read show up here.",
-    "types": {
-      "update": "Update",
-      "issue": "Known issue",
-      "giveaway": "Giveaway",
-      "testing": "Testing",
-      "news": "News",
-      "announcement": "Announcement"
-    },
-    "empty": "No notifications yet"
   },
   "menu": {
     "guide": "Documentation",
@@ -993,11 +959,6 @@
         "gamesOnly": {
           "label": "Show games only",
           "description": "Only show owned games and family-shared games in your library, hiding DLC, soundtracks, videos, and tools. Changing this refreshes your games list."
-        },
-        "language": {
-          "label": "Language",
-          "description": "Choose the app's display language.",
-          "english": "English"
         }
       },
       "customization": {

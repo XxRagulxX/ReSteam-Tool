@@ -7,10 +7,9 @@ import {
   VscChromeRestore,
 } from 'react-icons/vsc'
 import { useLocation } from 'react-router-dom'
-import { Button, cn, Separator } from '@heroui/react'
+import { Button, cn } from '@heroui/react'
 import { Logo } from '@/shared/components/dashboard/Logo'
 import { GlobalSearchBar } from '@/shared/components/search/GlobalSearchBar'
-import { Notifications } from '@/shared/components/titlebar/Notifications'
 import { useTitlebar } from '@/shared/hooks/useTitlebar'
 import { usePlatformStore } from '@/shared/stores/platformStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
@@ -96,13 +95,6 @@ export const Titlebar = ({ minimal = false }: TitlebarProps) => {
         <div className='flex-1' data-tauri-drag-region />
 
         <div className='flex h-14 shrink-0 items-center justify-end'>
-          {!minimal && (
-            <>
-              {isDashboard && <Notifications />}
-              {!isMac && isDashboard && <Separator orientation='vertical' />}
-            </>
-          )}
-
           {!isMac && (
             <>
               <Button
