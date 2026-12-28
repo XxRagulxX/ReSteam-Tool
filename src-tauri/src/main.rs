@@ -192,7 +192,7 @@ fn appimage_prefer_system_libraries() {
 
     // The resolved path, not `/proc/self/exe` itself - exec'ing the symlink path names the new
     // process `exe` (comm comes from the exec'd path's basename), so it'd show up as "exe" in
-    // system monitors and `pgrep steam-game-idler` would stop finding it.
+    // system monitors and `pgrep ReSteam` would stop finding it.
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(err) => {
@@ -202,7 +202,7 @@ fn appimage_prefer_system_libraries() {
     };
 
     let mut args = std::env::args_os();
-    let arg0 = args.next().unwrap_or_else(|| "steam-game-idler".into());
+    let arg0 = args.next().unwrap_or_else(|| "ReSteam".into());
     let mut command = std::process::Command::new(exe);
     command
         .arg0(arg0)
