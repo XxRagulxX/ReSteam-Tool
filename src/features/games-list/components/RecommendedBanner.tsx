@@ -69,6 +69,7 @@ export const RecommendedBanner = ({
                 'absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-smooth',
                 slideIndex === index ? 'opacity-100' : 'opacity-0',
               )}
+              decoding='async'
               loading='eager'
               src={slide.hero}
             />
@@ -94,6 +95,7 @@ export const RecommendedBanner = ({
                   'motion-safe:transition-[opacity,scale] motion-safe:duration-700 motion-safe:ease-smooth',
                 slideIndex === index ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0',
               )}
+              decoding='async'
               loading='eager'
               src={slide.hero}
             />
@@ -126,6 +128,7 @@ export const RecommendedBanner = ({
                         <img
                           alt={name}
                           className='absolute inset-0 h-full w-full object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]'
+                          decoding='async'
                           src={logo}
                         />
                       </div>

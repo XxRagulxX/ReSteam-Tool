@@ -151,7 +151,9 @@ export const AchievementOrderRow = ({
           (readOnlyReason === 'unownedDlc' || readOnlyReason === 'archived') && 'grayscale',
           isSkipped && 'opacity-50 grayscale',
         )}
+        decoding='async'
         height={44}
+        loading='lazy'
         src={icon}
         width={44}
       />

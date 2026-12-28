@@ -55,7 +55,7 @@ const PreviewItem = ({ item }: { item: (typeof PREVIEW_ITEMS)[number] }) => {
           item.foil && forceReducedMotion && 'force-reduced-motion',
         )}
       >
-        <img alt='' className='h-24 w-full object-contain' src={item.image} />
+        <img alt='' className='h-24 w-full object-contain' decoding='async' loading='lazy' src={item.image} />
         <div className='flex w-full min-w-0 flex-col items-center text-xs'>
           <span className='w-full truncate text-center font-medium'>{item.name}</span>
           <span className='w-full truncate text-center text-muted'>{item.appName}</span>

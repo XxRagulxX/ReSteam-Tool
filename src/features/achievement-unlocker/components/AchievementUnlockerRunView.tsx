@@ -62,6 +62,7 @@ const AchievementIcon = ({ appId, icon, size }: { appId: number; icon: string; s
   <img
     alt=''
     className='shrink-0 rounded-lg'
+    decoding='async'
     height={size}
     src={achievementIconUrl(appId, icon)}
     width={size}

@@ -111,7 +111,9 @@ export const AchievementListItem = ({
             !achievement.achieved && 'opacity-70',
             isUnlockBlocked && 'grayscale',
           )}
+          decoding='async'
           height={44}
+          loading='lazy'
           src={achievementIconUrl(appId, icon)}
           width={44}
         />

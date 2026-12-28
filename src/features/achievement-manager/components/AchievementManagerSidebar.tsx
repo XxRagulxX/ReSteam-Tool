@@ -211,7 +211,9 @@ export const AchievementManagerSidebar = ({
             <img
               alt=''
               className='aspect-460/215 w-full rounded-xl object-cover'
+              decoding='async'
               height={215}
+              loading='lazy'
               src={`https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`}
               width={460}
               onError={() => setArtFailed(true)}

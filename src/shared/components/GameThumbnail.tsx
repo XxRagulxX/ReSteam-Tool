@@ -19,6 +19,8 @@ export const GameThumbnail = ({ appId, name, children }: GameThumbnailProps) => 
         <img
           alt={`${name} header image`}
           className='absolute inset-0 h-full w-full object-cover'
+          decoding='async'
+          loading='lazy'
           src={`https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`}
           onError={() => setImageFailed(true)}
         />

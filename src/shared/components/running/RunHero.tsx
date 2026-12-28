@@ -21,6 +21,7 @@ const HeroBackdrop = ({
         alt=''
         aria-hidden
         className='absolute inset-0 h-full w-full object-cover'
+        decoding='async'
         src={headerImageUrl(appId)}
       />
     )
@@ -31,6 +32,7 @@ const HeroBackdrop = ({
         alt=''
         aria-hidden
         className='absolute inset-0 h-full w-full scale-110 object-cover blur-2xl brightness-[.55] saturate-125'
+        decoding='async'
         src={headerImageUrl(appId)}
       />
     )
@@ -40,6 +42,7 @@ const HeroBackdrop = ({
       alt=''
       aria-hidden
       className='absolute inset-0 h-full w-full object-cover'
+      decoding='async'
       src={art.hero}
     />
   )
@@ -67,6 +70,7 @@ const HeroTitle = ({
         <img
           alt={name}
           className='absolute inset-0 h-full w-full object-contain object-bottom-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]'
+          decoding='async'
           src={art.logo}
         />
       </div>
@@ -80,6 +84,7 @@ const HeroTitle = ({
             alt=''
             aria-hidden
             className='absolute inset-0 h-full w-full object-cover'
+            decoding='async'
             src={headerImageUrl(appId)}
           />
         </div>
@@ -117,6 +122,7 @@ export const RunHero = ({ appId, name, heading, children, side }: RunHeroProps) 
           <img
             alt=''
             className='absolute inset-0 h-full w-full object-cover'
+            decoding='async'
             src={art?.hero ?? headerImageUrl(appId)}
           />
         </div>

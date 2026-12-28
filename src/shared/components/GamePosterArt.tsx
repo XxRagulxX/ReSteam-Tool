@@ -36,6 +36,7 @@ const ArtImage = ({
         'transition-opacity duration-150',
         !isLoaded && 'opacity-0',
       )}
+      decoding='async'
       src={src}
       onError={onError}
       onLoad={() => {
@@ -120,6 +121,7 @@ const CoverArt = ({ appId, name, knownSrc }: Omit<GamePosterArtProps, 'style'>) 
           alt=''
           aria-hidden
           className='absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl'
+          decoding='async'
           src={header}
         />
         <ArtImage

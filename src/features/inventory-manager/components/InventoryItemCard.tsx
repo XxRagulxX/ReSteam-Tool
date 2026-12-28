@@ -157,7 +157,9 @@ export const InventoryItemCard = ({
             <img
               alt={item.fullName}
               className='h-full w-full object-contain'
+              decoding='async'
               height={96}
+              loading='lazy'
               src={item.image}
               width={96}
             />
