@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RiSearchLine } from 'react-icons/ri'
 import { TbPlayerPlayFilled, TbPlayerStopFilled, TbPlus, TbSettings } from 'react-icons/tb'
 import { useNavigate } from 'react-router-dom'
+import { useAchievementUnlockerBrowse } from '../hooks/useAchievementUnlockerBrowse'
 import { useAchievementUnlockerQueue } from '../hooks/useAchievementUnlockerQueue'
 import { useAchievementUnlockerRun } from '../hooks/useAchievementUnlockerRun'
 import { errorMessageKey as achievementUnlockerErrorMessageKey } from '../utils/errorMessageKey'
@@ -40,16 +41,13 @@ import { GameGridSkeleton } from '@/shared/components/GameGridSkeleton'
 import { GameSortSelect } from '@/shared/components/GameSortSelect'
 import { ManualAddGameModal } from '@/shared/components/ManualAddGameModal'
 import { RunScreen } from '@/shared/components/running/RunScreen'
-import { useOwnedGameSort } from '@/shared/hooks/useOwnedGameSort'
-import { searchGames } from '@/shared/search/fuzzySearch'
 import { useAchievementOrderStore } from '@/shared/stores/achievementOrderStore'
 import { useAchievementUnlockerStore } from '@/shared/stores/achievementUnlockerStore'
 import { useSearchStore } from '@/shared/stores/searchStore'
 import { getAccountKey, useSessionStore } from '@/shared/stores/sessionStore'
 import { useSettingsModalStore } from '@/shared/stores/settingsModalStore'
-import { useSortPreferencesStore } from '@/shared/stores/sortPreferencesStore'
 import { switchViewWithTransition } from '@/shared/utils/pageTransition'
-import { OWNED_GAME_SORT_LABEL_KEYS, sortOwnedGames } from '@/shared/utils/sortOwnedGames'
+import { OWNED_GAME_SORT_LABEL_KEYS } from '@/shared/utils/sortOwnedGames'
 
 type AchievementUnlockerTab = 'browse' | 'queue'
 
@@ -64,7 +62,7 @@ type AchievementUnlockerTab = 'browse' | 'queue'
 // tab's own grid IS virtualized (AchievementUnlockerListGrid.tsx) - "Add all to queue" below can
 // push it well past "small/bounded".
 export const AchievementUnlockerPage = () => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const openSettings = useSettingsModalStore(state => state.open)
   const account = useSessionStore(state => state.account)
@@ -91,24 +89,9 @@ export const AchievementUnlockerPage = () => {
   const accountKey = account ? getAccountKey(account) : null
   const dismissedFinished = useAchievementUnlockerStore(state => state.dismissedFinishedForActive)
   const dismissFinished = useAchievementUnlockerStore(state => state.dismissFinished)
-  const searchQuery = useSearchStore(state => state.queries.achievementUnlocker ?? '')
   const setActiveTabSearchable = useSearchStore(state => state.setActiveTabSearchable)
-  // Persisted across navigation/reload/restart via `sortPreferencesStore` (localStorage) - see
-  // GamesPage.tsx's identical wiring.
-  const sortStyle = useSortPreferencesStore(state => state.achievementUnlocker)
-  const setSortStyle = useSortPreferencesStore(state => state.setSortPreference)
-  const { options: sortStyleOptions, effectiveStyle: effectiveSortStyle } =
-    useOwnedGameSort(sortStyle)
-  const sortedGames = useMemo(
-    () => sortOwnedGames(games, effectiveSortStyle, i18n.language),
-    [games, effectiveSortStyle, i18n.language],
-  )
-  // Searched after sorting, not before: `searchGames` puts the closest matches first and keeps
-  // this sort order within each group, which sorting the results afterwards would undo.
-  const filteredGames = useMemo(
-    () => searchGames(sortedGames, searchQuery),
-    [sortedGames, searchQuery],
-  )
+  const { sortedGames, filteredGames, queuedAppIds, addableGames, sortStyleOptions, effectiveSortStyle, setSortStyle } =
+    useAchievementUnlockerBrowse({ games, queue })
   const {
     state: runState,
     isStarting,
@@ -118,7 +101,6 @@ export const AchievementUnlockerPage = () => {
     stop,
   } = useAchievementUnlockerRun()
 
-  const queuedAppIds = useMemo(() => new Set(queue.map(game => game.appId)), [queue])
   const showFinishedSummary =
     !runState.isRunning && !dismissedFinished && runState.completed.length > 0
 
@@ -127,10 +109,6 @@ export const AchievementUnlockerPage = () => {
   // `reorder` persists the full queue order via `set_achievement_unlocker_queue_order` and already
   // has optimistic-update handling built in, so appending here reuses that instead of adding a new
   // bulk-add Tauri command.
-  const addableGames = useMemo(
-    () => filteredGames.filter(game => !queuedAppIds.has(game.appId)),
-    [filteredGames, queuedAppIds],
-  )
   const handleAddAllToQueue = () => {
     if (addableGames.length === 0) return
     reorder([
