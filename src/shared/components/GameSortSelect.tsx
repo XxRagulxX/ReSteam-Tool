@@ -15,12 +15,8 @@ interface GameSortSelectProps<T extends string> {
   isDisabled?: boolean
 }
 
-// Shared dropdown sort control (react-aria `Select`, same compound pattern as
-// LanguageSwitch/InventorySettingsTab's currency picker - see that pair for why this is no longer
-// an "unproven component" per InventoryFilterPanel's older doc comment). Backs every sort control
-// in the app (games list, card farming, achievement unlocker, auto-idle, achievement manager,
-// inventory manager's left-rail sort) so it always looks and behaves the same way regardless of
-// page.
+// Shared dropdown sort control used by every sort control in the app (games list, card farming,
+// achievement unlocker, auto-idle, achievement manager, inventory manager).
 export const GameSortSelect = <T extends string>({
   ariaLabel,
   options,

@@ -1,16 +1,8 @@
 import type { BootstrapPhase } from '@/shared/hooks/useSessionBootstrap'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Toast } from '@heroui/react'
-import { AchievementUnlockerPage } from '@/features/achievement-unlocker/components/AchievementUnlockerPage'
 import SignInScreen from '@/features/agent-sign-in/components/SignInScreen'
-import { AutoIdlePage } from '@/features/auto-idle/components/AutoIdlePage'
-import { CardFarmingPage } from '@/features/card-farming/components/CardFarmingPage'
-import { FavoritesPage } from '@/features/favorites/components/FavoritesPage'
-import { FreeGamesPage } from '@/features/free-games/components/FreeGamesPage'
-import { GamesPage } from '@/features/games-list/components/GamesPage'
-import { IdlingPage } from '@/features/idling/components/IdlingPage'
-import { InventoryManagerPage } from '@/features/inventory-manager/components/InventoryManagerPage'
 import LocalSignInScreen from '@/features/local-sign-in/components/LocalSignInScreen'
 import SignInLanding from '@/features/sign-in-landing/components/SignInLanding'
 import { AuthLayout } from '@/shared/components/AuthLayout'
@@ -30,6 +22,41 @@ import { useTraySync } from '@/shared/hooks/useTraySync'
 import { useZoomControls } from '@/shared/hooks/useZoomControls'
 import { useFont } from '@/shared/theme/useFont'
 import { useTheme } from '@/shared/theme/useTheme'
+
+const GamesPage = lazy(() =>
+  import('@/features/games-list/components/GamesPage').then(m => ({ default: m.GamesPage })),
+)
+const CardFarmingPage = lazy(() =>
+  import('@/features/card-farming/components/CardFarmingPage').then(m => ({
+    default: m.CardFarmingPage,
+  })),
+)
+const AutoIdlePage = lazy(() =>
+  import('@/features/auto-idle/components/AutoIdlePage').then(m => ({ default: m.AutoIdlePage })),
+)
+const AchievementUnlockerPage = lazy(() =>
+  import('@/features/achievement-unlocker/components/AchievementUnlockerPage').then(m => ({
+    default: m.AchievementUnlockerPage,
+  })),
+)
+const IdlingPage = lazy(() =>
+  import('@/features/idling/components/IdlingPage').then(m => ({ default: m.IdlingPage })),
+)
+const InventoryManagerPage = lazy(() =>
+  import('@/features/inventory-manager/components/InventoryManagerPage').then(m => ({
+    default: m.InventoryManagerPage,
+  })),
+)
+const FreeGamesPage = lazy(() =>
+  import('@/features/free-games/components/FreeGamesPage').then(m => ({
+    default: m.FreeGamesPage,
+  })),
+)
+const FavoritesPage = lazy(() =>
+  import('@/features/favorites/components/FavoritesPage').then(m => ({
+    default: m.FavoritesPage,
+  })),
+)
 
 const IndexPage = () => {
   const [signInMethod, setSignInMethod] = useState<'landing' | 'agent' | 'local'>('landing')
@@ -79,16 +106,18 @@ const AppContent = ({ onBootstrapPhaseChange }: AppContentProps) => {
             element={
               <DashboardShell>
                 <ErrorBoundary>
-                  <Routes>
-                    <Route element={<GamesPage />} index />
-                    <Route element={<CardFarmingPage />} path='card-farming' />
-                    <Route element={<AutoIdlePage />} path='auto-idle' />
-                    <Route element={<AchievementUnlockerPage />} path='achievement-unlocker' />
-                    <Route element={<IdlingPage />} path='idling' />
-                    <Route element={<InventoryManagerPage />} path='inventory-manager' />
-                    <Route element={<FreeGamesPage />} path='free-games' />
-                    <Route element={<FavoritesPage />} path='favorites' />
-                  </Routes>
+                  <Suspense>
+                    <Routes>
+                      <Route element={<GamesPage />} index />
+                      <Route element={<CardFarmingPage />} path='card-farming' />
+                      <Route element={<AutoIdlePage />} path='auto-idle' />
+                      <Route element={<AchievementUnlockerPage />} path='achievement-unlocker' />
+                      <Route element={<IdlingPage />} path='idling' />
+                      <Route element={<InventoryManagerPage />} path='inventory-manager' />
+                      <Route element={<FreeGamesPage />} path='free-games' />
+                      <Route element={<FavoritesPage />} path='favorites' />
+                    </Routes>
+                  </Suspense>
                 </ErrorBoundary>
               </DashboardShell>
             }

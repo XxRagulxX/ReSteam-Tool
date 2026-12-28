@@ -15,11 +15,6 @@ import { usePlatformStore } from '@/shared/stores/platformStore'
 // the indicator shown there (see globals.css).
 // The OS reduced-motion setting is deliberately ignored, as the old video always did: this is the
 // app's loading screen, on screen only briefly, and its motion is what shows the app is working.
-//
-// SplashScreen also shows during the version-policy check, which runs before usePlatform has
-// resolved the platform store - `null` there means "not forced", so the very first launch frames
-// animate even on a build that would later be flagged. Acceptable for a loader on screen this
-// briefly.
 
 const STREAK_COUNT = 36
 const COLORS = ['#ff4fb4', '#46d9e8', '#8b6bff', '#ff3d8b', '#5ee8c8']

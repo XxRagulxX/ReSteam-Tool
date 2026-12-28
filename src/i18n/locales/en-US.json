@@ -115,16 +115,6 @@
     "completedThisSessionCount": "Completed this session ({{count}})",
     "appName": "ReSteam"
   },
-  "menu": {
-    "guide": "Documentation",
-    "issue": "Report an issue",
-    "feature": "Feature request",
-    "joinDiscord": "Join our Discord",
-    "changelog": "Changelog"
-  },
-  "changelog": {
-    "viewOnGitHub": "View the full release history on GitHub."
-  },
   "titlebar": {
     "closeToTrayNotification": "ReSteam will continue to run in the background"
   },

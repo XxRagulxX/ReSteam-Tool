@@ -172,8 +172,7 @@ export const useGamesListSync = () => {
   // between two already-loaded agent accounts, unconditionally, regardless of staleness).
   useEffect(() => {
     if (isFirstLanguageRender.current) {
-      // Skip the mount-time run - LanguageSwitch's own `changeLanguage` call is what this effect
-      // exists to react to, not the initial locale resolution every session already starts with.
+      // Skip the mount-time run on initial locale resolution.
       isFirstLanguageRender.current = false
       return
     }
