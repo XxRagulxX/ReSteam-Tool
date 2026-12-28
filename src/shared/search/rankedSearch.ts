@@ -102,15 +102,30 @@ export interface RankedSearchOptions<T> {
   numericId?: (item: T) => number
 }
 
+// Caches the per-item field preparation (regex normalization + word splitting) keyed on the
+// items array reference. The same sorted array is reused across keystrokes via useMemo, so
+// this avoids re-normalizing every item's name on every character the user types.
+// All current callers use the same field extractor for a given array, so keying on the array
+// alone is safe. The WeakMap auto-clears when the array is GC'd.
+const _preparedFieldsCache = new WeakMap<
+  object[],
+  Array<{ item: unknown; fields: PreparedText[] }>
+>()
+
 export function rankedSearch<T>(items: T[], query: string, options: RankedSearchOptions<T>) {
   const preparedQuery = prepare(query)
   if (!preparedQuery.text) return items
 
   const digitsQuery = /^\d+$/.test(query.trim()) ? query.trim() : null
-  const preparedItems = items.map(item => ({
-    item,
-    fields: options.fields(item).map(field => prepare(field ?? '')),
-  }))
+
+  const cached = _preparedFieldsCache.get(items as object[])
+  const preparedItems: Array<{ item: T; fields: PreparedText[] }> = cached
+    ? (cached as Array<{ item: T; fields: PreparedText[] }>)
+    : items.map(item => ({
+        item,
+        fields: options.fields(item).map(field => prepare(field ?? '')),
+      }))
+  if (!cached) _preparedFieldsCache.set(items as object[], preparedItems)
 
   const fieldCount = Math.max(1, ...preparedItems.map(entry => entry.fields.length))
   const ranked: { item: T; rank: number; index: number }[] = []

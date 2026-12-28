@@ -1,10 +1,8 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
 import { AddAccountModal } from '@/features/account-switcher/components/AddAccountModal'
 import { PlayingElsewhereModal } from '@/features/account-switcher/components/PlayingElsewhereModal'
 import { ReauthModal } from '@/features/account-switcher/components/ReauthModal'
-import { AchievementManagerOverlay } from '@/features/achievement-manager/components/AchievementManagerOverlay'
-import { AchievementOrderOverlay } from '@/features/achievement-unlocker/components/AchievementOrderOverlay'
 import { useAchievementUnlockerSync } from '@/features/achievement-unlocker/hooks/useAchievementUnlockerSync'
 import { useAutoIdleStartup } from '@/features/auto-idle/hooks/useAutoIdleStartup'
 import { useAutoFarmCards } from '@/features/card-farming/hooks/useAutoFarmCards'
@@ -14,10 +12,30 @@ import { useFreeGamesWatcher } from '@/features/free-games/hooks/useFreeGamesWat
 import { useAchievementProgressSync } from '@/features/games-list/hooks/useAchievementProgressSync'
 import { useGamesListSync } from '@/features/games-list/hooks/useGamesListSync'
 import { useIdlingSync } from '@/features/idling/hooks/useIdlingSync'
-import { SettingsModal } from '@/features/settings/components/SettingsModal'
 import { CustomBackground } from '@/shared/components/CustomBackground'
-import { GlobalSearchModal } from '@/shared/components/search/GlobalSearchModal'
 import { SteamWarning } from '@/shared/components/SteamWarning'
+
+// Lazy-loaded to keep them out of the main index chunk. They are always mounted once
+// DashboardShell renders, but splitting them into separate async chunks reduces the
+// amount of JS the browser must parse before the first interactive frame.
+const SettingsModal = lazy(() =>
+  import('@/features/settings/components/SettingsModal').then(m => ({ default: m.SettingsModal })),
+)
+const AchievementManagerOverlay = lazy(() =>
+  import('@/features/achievement-manager/components/AchievementManagerOverlay').then(m => ({
+    default: m.AchievementManagerOverlay,
+  })),
+)
+const AchievementOrderOverlay = lazy(() =>
+  import('@/features/achievement-unlocker/components/AchievementOrderOverlay').then(m => ({
+    default: m.AchievementOrderOverlay,
+  })),
+)
+const GlobalSearchModal = lazy(() =>
+  import('@/shared/components/search/GlobalSearchModal').then(m => ({
+    default: m.GlobalSearchModal,
+  })),
+)
 import { useAccountSummaries } from '@/shared/hooks/useAccountSummaries'
 import { useAchievementUnlockerConcurrencyGuard } from '@/shared/hooks/useAchievementUnlockerConcurrencyGuard'
 import { useAgentReauthWatcher } from '@/shared/hooks/useAgentReauthWatcher'
@@ -77,14 +95,16 @@ export const DashboardShell = ({ children }: DashboardShellProps) => {
       {/* `page-transition-area`: what pageTransition.ts crossfades between pages */}
       <main className='page-transition-area min-w-0 flex-1 overflow-y-auto pt-14'>{children}</main>
 
-      <SettingsModal />
       <AddAccountModal />
       <ReauthModal />
       <PlayingElsewhereModal />
-      <AchievementManagerOverlay />
-      <AchievementOrderOverlay />
-      <GlobalSearchModal />
       <SteamWarning />
+      <Suspense fallback={null}>
+        <SettingsModal />
+        <AchievementManagerOverlay />
+        <AchievementOrderOverlay />
+        <GlobalSearchModal />
+      </Suspense>
 
       {/*
         No achievement-unlocker running-state overlay here - card farming already proved the
