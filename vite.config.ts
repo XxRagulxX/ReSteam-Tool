@@ -1,9 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import tsconfigPaths from 'vite-tsconfig-paths'
 
 export default defineConfig({
-  plugins: [react(), tsconfigPaths()],
+  plugins: [react()],
+  resolve: {
+    tsconfigPaths: true,
+  },
   server: {
     port: 1420,
     strictPort: true,
@@ -11,5 +13,25 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|react-router(-dom)?)\//,
+            },
+            {
+              name: 'vendor-heroui',
+              test: /node_modules[\\/]@heroui\//,
+            },
+            {
+              name: 'vendor-icons',
+              test: /node_modules[\\/]react-icons\//,
+            },
+          ],
+        },
+      },
+    },
   },
 })
