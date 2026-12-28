@@ -22,10 +22,8 @@ export interface HelpSection {
 // (docs/app/(marketing)/docs/_components/faqData.ts) and the landing page FAQ.
 //
 // The section names, questions and answers are English-only, a deliberate exception to the project's
-// "every string goes through t()" rule: putting a full FAQ through Crowdin was judged not worth the
-// word count. So don't add these to en-US.json or flag them as hardcoded strings. The subscription
-// answers are copies of the Go Pro modal's FAQ, and the error questions copies of the app's real error
-// messages, so keep those in step if they change.
+// "every string goes through t()" rule. Don't add these to en-US.json or flag them as hardcoded
+// strings. The error questions copy the app's real error messages, so keep those in step if they change.
 export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'general',
