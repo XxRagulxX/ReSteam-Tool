@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAgentQrSignIn } from '../hooks/useAgentQrSignIn'
 import { useAgentSignIn } from '../hooks/useAgentSignIn'
 import GuardCodeForm from './GuardCodeForm'
 import SteamSignInForm from './SteamSignInForm'
 import { Spinner } from '@heroui/react'
-import { useRouter } from 'next/router'
 import BackButton from '@/shared/components/BackButton'
 
 interface SignInScreenProps {
@@ -12,7 +12,7 @@ interface SignInScreenProps {
 }
 
 const SignInScreen = ({ onBack }: SignInScreenProps) => {
-  const router = useRouter()
+  const navigate = useNavigate()
   const { phase, errorCode, signIn, submitGuardCode, cancel } = useAgentSignIn()
   const qr = useAgentQrSignIn()
 
@@ -30,9 +30,9 @@ const SignInScreen = ({ onBack }: SignInScreenProps) => {
 
   useEffect(() => {
     if (phase.kind === 'success' || qr.phase.kind === 'success') {
-      router.push('/dashboard')
+      navigate('/dashboard')
     }
-  }, [phase.kind, qr.phase.kind, router])
+  }, [phase.kind, qr.phase.kind, navigate])
 
   // Whichever method the user actually completes first wins - the other attempt is now pointless
   // (this screen is about to unmount anyway), so tear it down explicitly rather than leaving it to

@@ -9,7 +9,6 @@ import {
 import { ArchivedBadge } from './ArchivedBadge'
 import { DlcBadge } from './DlcBadge'
 import { Button, cn, Typography } from '@heroui/react'
-import Image from 'next/image'
 import { AppTooltip } from '@/shared/components/AppTooltip'
 import { achievementIconUrl } from '@/shared/utils/achievementIconUrl'
 
@@ -105,7 +104,7 @@ export const AchievementListItem = ({
       </span>
 
       <div className='relative shrink-0'>
-        <Image
+        <img
           alt=''
           className={cn(
             'rounded-lg',

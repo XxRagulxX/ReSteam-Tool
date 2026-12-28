@@ -2,13 +2,13 @@ import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RiSearchLine } from 'react-icons/ri'
 import { TbEyeOff, TbRefresh } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useGamesList } from '../hooks/useGamesList'
 import { errorMessageKey } from '../utils/errorMessageKey'
 import { GamesList } from './GamesList'
 import { HiddenGamesView } from './HiddenGamesView'
 import { NoGamesBanner } from './NoGamesBanner'
 import { Alert, Button, EmptyState, Skeleton, Typography } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { useIdling } from '@/features/idling/hooks/useIdling'
 import { PageBannerArea } from '@/shared/components/dashboard/PageBanner'
 import { PageBody } from '@/shared/components/dashboard/PageBody'
@@ -49,7 +49,7 @@ const sessionRank = (appId: number) => {
 
 export const GamesPage = () => {
   const { t, i18n } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const account = useSessionStore(state => state.account)
   const {
     phase,
@@ -117,9 +117,9 @@ export const GamesPage = () => {
     // page can fetch, so send the user
     // back to sign in rather than rendering a page that can only ever show a loading spinner.
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   // Unhiding the last one goes back to the library, and stays there when another gets hidden later
   useEffect(() => {

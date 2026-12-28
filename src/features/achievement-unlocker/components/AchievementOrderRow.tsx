@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { GoGrabber } from 'react-icons/go'
 import { TbArchive, TbBan, TbShoppingCartX } from 'react-icons/tb'
 import { Checkbox, cn, Typography } from '@heroui/react'
-import Image from 'next/image'
 import { DlcBadge } from '@/features/achievement-manager/components/DlcBadge'
 import {
   getAchievementRarityTier,
@@ -145,7 +144,7 @@ export const AchievementOrderRow = ({
         )}
       </div>
 
-      <Image
+      <img
         alt=''
         className={cn(
           'rounded-lg ring-2 ring-border/50',

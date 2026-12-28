@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbAlertTriangle, TbCircleCheck, TbInfoCircle, TbX } from 'react-icons/tb'
 import { Button } from '@heroui/react'
-import Image from 'next/image'
 import { CDN_BASE_URL } from '@/shared/constants'
 import { useBanners } from '@/shared/hooks/useBanners'
 import { openExternalLink } from '@/shared/utils/links'
@@ -210,13 +209,11 @@ function PromoBanner({
       {banner.asset && (
         <div className='absolute inset-y-0 left-8 flex items-center pointer-events-none select-none'>
           <div className='banner-asset-float'>
-            <Image
+            <img
               alt=''
               className='w-32 h-32 object-contain drop-shadow-2xl'
-              height={300}
               loading='eager'
               src={`${CDN_BASE_URL}/frosted/${banner.asset}`}
-              width={300}
             />
           </div>
         </div>

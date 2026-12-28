@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useLocalSignIn } from '../hooks/useLocalSignIn'
 import { errorMessageKey } from '../utils/errorMessageKey'
 import AccountPicker from './AccountPicker'
 import { Alert, Button, Spinner } from '@heroui/react'
-import { useRouter } from 'next/router'
 import BackButton from '@/shared/components/BackButton'
 
 interface LocalSignInScreenProps {
@@ -13,7 +13,7 @@ interface LocalSignInScreenProps {
 
 const LocalSignInScreen = ({ onBack }: LocalSignInScreenProps) => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const {
     phase,
     accounts,
@@ -28,9 +28,9 @@ const LocalSignInScreen = ({ onBack }: LocalSignInScreenProps) => {
 
   useEffect(() => {
     if (phase === 'success') {
-      router.push('/dashboard')
+      navigate('/dashboard')
     }
-  }, [phase, router])
+  }, [phase, navigate])
 
   if (phase === 'success') {
     return (

@@ -17,9 +17,9 @@ import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { debugErrorMessageKey, errorMessageKey } from '../utils/errorMessageKey'
 import { toast } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { fetchGamesList } from '@/features/games-list/hooks/useGamesListSync'
 import { signOutAccount } from '@/shared/hooks/signOutAccount'
 import { useAntiAwayStore } from '@/shared/stores/antiAwayStore'
@@ -106,7 +106,7 @@ export function useDebugSettings({
   refreshOwnershipSettings,
 }: UseDebugSettingsArgs) {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const isOpen = useSettingsModalStore(state => state.isOpen)
   const activeTab = useSettingsModalStore(state => state.activeTab)
   const closeSettingsModal = useSettingsModalStore(state => state.close)
@@ -336,14 +336,14 @@ export function useDebugSettings({
       })
       await preserveKeysAndClearData()
       closeSettingsModal()
-      await router.replace('/')
+      navigate('/', { replace: true })
     } catch (error) {
       console.error('Error in (clearData):', error)
       toast.danger(t(debugErrorMessageKey(String(error)), { code: String(error) }))
     } finally {
       setIsClearingData(false)
     }
-  }, [closeSettingsModal, router, t])
+  }, [closeSettingsModal, navigate, t])
 
   // Locks or unlocks every achievement in every owned game for the active account. The whole
   // library run (concurrency, skipping achievement-less titles, per-game failure handling and

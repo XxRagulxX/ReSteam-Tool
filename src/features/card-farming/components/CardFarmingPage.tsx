@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RiSearchLine } from 'react-icons/ri'
 import { TbPlayerPlayFilled, TbPlayerStopFilled, TbSettings } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useCardFarming } from '../hooks/useCardFarming'
 import { useCardFarmingBlacklist } from '../hooks/useCardFarmingBlacklist'
 import { useCardFarmingWhitelist } from '../hooks/useCardFarmingWhitelist'
@@ -35,7 +36,6 @@ import {
   TabsRoot,
   Typography,
 } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { PageBannerArea } from '@/shared/components/dashboard/PageBanner'
 import { PageBody } from '@/shared/components/dashboard/PageBody'
 import { CountChip, PageToolbar } from '@/shared/components/dashboard/PageToolbar'
@@ -85,7 +85,7 @@ type CardFarmingTab = 'browse' | 'whitelist' | 'blacklist'
 // `browseGames`, same browse-tab-only wiring as FavoritesPage/AchievementUnlockerPage.
 export const CardFarmingPage = () => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const openSettings = useSettingsModalStore(state => state.open)
   const account = useSessionStore(state => state.account)
   const {
@@ -176,9 +176,9 @@ export const CardFarmingPage = () => {
 
   useEffect(() => {
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   const refreshHoursUntilFarmable = useCallback(async () => {
     if (!account) return

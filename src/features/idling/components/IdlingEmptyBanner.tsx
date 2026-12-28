@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbDeviceGamepad2, TbPlayerStopFilled, TbTrophyFilled } from 'react-icons/tb'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { PageBanner, PageBannerPreview } from '@/shared/components/dashboard/PageBanner'
 import { GamePosterAction, GamePosterCard } from '@/shared/components/GamePosterCard'
 import { IdleTimer } from '@/shared/components/IdleTimer'
@@ -64,7 +64,8 @@ const IdlingPreview = () => {
 
 export const IdlingEmptyBanner = () => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   return (
     <PageBanner
@@ -72,14 +73,14 @@ export const IdlingEmptyBanner = () => {
         <>
           <Button
             className='bg-white text-black hover:bg-white/85'
-            onPress={() => navigateWithPageTransition(router, '/dashboard')}
+            onPress={() => navigateWithPageTransition(navigate, pathname, '/dashboard')}
           >
             <TbDeviceGamepad2 fontSize={18} />
             {t('dashboard.idling.empty.browseGames')}
           </Button>
           <Button
             variant='secondary'
-            onPress={() => navigateWithPageTransition(router, '/dashboard/auto-idle')}
+            onPress={() => navigateWithPageTransition(navigate, pathname, '/dashboard/auto-idle')}
           >
             {t('dashboard.idling.empty.setUpAutoIdle')}
           </Button>

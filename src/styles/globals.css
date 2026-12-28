@@ -2,12 +2,25 @@
 @import '@heroui/styles';
 @import './theme.css';
 
-/* App-wide font - `--font-inter` is the next/font-generated CSS variable set on <Html> in
-   _document.tsx. Overriding Tailwind's `--font-sans` token (rather than setting `font-family`
-   directly on `html`/`body`) means every existing `font-sans` utility class and HeroUI component
-   (which reads this same token via Preflight) picks up Inter with no per-component changes. Inter
-   is the free-tier default (see `font.ts`'s `FONT_CSS_VARS`/`applyFont.ts`) - every other bundled
-   font, including Poppins, is a selectable Casual-tier override. */
+/* Font family CSS variables - formerly set by next/font on <html>, now declared here directly.
+   Each --font-* var maps to the Google Font family name loaded via index.html. */
+:root {
+  --font-inter: 'Inter', sans-serif;
+  --font-audiowide: 'Audiowide', sans-serif;
+  --font-black-ops-one: 'Black Ops One', sans-serif;
+  --font-bungee: 'Bungee', sans-serif;
+  --font-cinzel-decorative: 'Cinzel Decorative', serif;
+  --font-michroma: 'Michroma', sans-serif;
+  --font-monoton: 'Monoton', sans-serif;
+  --font-montserrat: 'Montserrat', sans-serif;
+  --font-orbitron: 'Orbitron', sans-serif;
+  --font-silkscreen: 'Silkscreen', monospace;
+  --font-unbounded: 'Unbounded', sans-serif;
+  --font-zen-dots: 'Zen Dots', sans-serif;
+}
+
+/* App-wide font. Overriding Tailwind's `--font-sans` token means every font-sans utility and
+   HeroUI component picks up Inter. Inter is the default; every other font is a selectable override. */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 

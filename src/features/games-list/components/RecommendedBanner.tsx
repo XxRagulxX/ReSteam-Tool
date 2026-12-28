@@ -13,8 +13,6 @@ import {
   TbTrophyFilled,
 } from 'react-icons/tb'
 import { Button, cn } from '@heroui/react'
-import { Unbounded } from 'next/font/google'
-import Image from 'next/image'
 import { Logo } from '@/shared/components/dashboard/Logo'
 import { useAchievementManagerStore } from '@/shared/stores/achievementManagerStore'
 import { usePlatformStore } from '@/shared/stores/platformStore'
@@ -25,8 +23,6 @@ import { revealTitleIfTruncated } from '@/shared/utils/revealTitleIfTruncated'
 const AUTO_ADVANCE_MS = 7000
 const DISCORD_SLIDE_KEY = 'discord'
 const DISCORD_SLIDE_ART = '/recommended/discord-banner.svg'
-// English-only on purpose: the slide is meant to read as one piece of artwork, and the art's own text
-// is English too. So don't move these to en-US.json or flag them as hardcoded strings.
 const DISCORD_SLIDE_CTA = 'Join our Discord'
 const DISCORD_SLIDE_PERKS = [
   { icon: TbMessages, label: 'Community chat' },
@@ -34,12 +30,6 @@ const DISCORD_SLIDE_PERKS = [
   { icon: TbBell, label: 'App updates' },
 ]
 
-const unbounded = Unbounded({
-  subsets: ['latin'],
-  variable: '--font-unbounded',
-})
-
-// Where a slide came from doesn't matter to the carousel itself, only what it shows
 interface BannerSlide {
   key: string | number
   hero: string
@@ -53,15 +43,6 @@ interface RecommendedBannerProps {
   onToggleIdle: (appId: number) => void
 }
 
-// One large crossfading tile at the top of the games list, with its heading and every control
-// inside it. Slides arrive already loaded (see `useRecommendedSlides`), so each image stays mounted
-// and only its opacity changes, which is what keeps the fade smooth.
-//
-// A "join our Discord" slide sits in the middle of the games. Rounded up, so a game is always first:
-// that's the slide the page opens on, and it stays the first thing someone sees while the games are
-// still loading in one at a time. The whole slide links to Discord. Its art keeps to the left and
-// leaves the right empty, so its text goes on the right and it skips the heading and the dark
-// gradients game art needs.
 export const RecommendedBanner = ({
   slides,
   idlingAppIds,
@@ -88,7 +69,6 @@ export const RecommendedBanner = ({
     return games
   }, [slides])
 
-  // More slides can arrive while this is showing, and fewer if the account's games change.
   const index = activeIndex % bannerSlides.length
   const current = bannerSlides[index]
   const game = current.slide?.game ?? null
@@ -100,7 +80,6 @@ export const RecommendedBanner = ({
 
   const goTo = (next: number) => setActiveIndex((next + bannerSlides.length) % bannerSlides.length)
 
-  // Restarts whenever the slide changes, so a slide picked by hand still gets its full time.
   useEffect(() => {
     if (isPaused || !hasMultipleSlides) return
     const timeout = setTimeout(
@@ -111,10 +90,6 @@ export const RecommendedBanner = ({
   }, [index, isPaused, hasMultipleSlides, bannerSlides.length])
 
   return (
-    // A YouTube-style ambient glow. A blurred, saturated copy of the slide art sits behind the
-    // banner and spills out around it, crossfading with the slides. One blur on the wrapper rather
-    // than one per image, so only a single filter pass runs. Skipped where expensive animations are
-    // (forceReducedMotion, slow WebKitGTK builds).
     <div className='relative h-full w-full'>
       {!forceReducedMotion && (
         <div
@@ -122,12 +97,11 @@ export const RecommendedBanner = ({
           className='pointer-events-none absolute inset-0 scale-[1.03] opacity-40 blur-[60px] brightness-75 saturate-125'
         >
           {bannerSlides.map((slide, slideIndex) => (
-            <Image
-              fill
+            <img
               key={slide.key}
               alt=''
               className={cn(
-                'object-cover transition-opacity duration-700 ease-smooth',
+                'absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-smooth',
                 slideIndex === index ? 'opacity-100' : 'opacity-0',
               )}
               loading='eager'
@@ -137,8 +111,6 @@ export const RecommendedBanner = ({
         </div>
       )}
       <div
-        // `@container` so the Discord slide's text can size to the banner, whose width doesn't simply
-        // follow the window's: the sidebar can be expanded or collapsed at the same window size.
         className='@container relative h-full w-full overflow-hidden rounded-2xl border border-white/10 bg-surface text-white'
         onBlur={() => setIsPaused(false)}
         onFocus={() => setIsPaused(true)}
@@ -146,20 +118,13 @@ export const RecommendedBanner = ({
         onMouseLeave={() => setIsPaused(false)}
         {...(game ? gameCardContextAttrs(game.appId, name) : {})}
       >
-        {/* Fades up from dark while settling out of a slight zoom. The per-image transition below gives
-          each slide change the same motion, but can't cover arriving on the page: the banner mounts
-          with its active image already in its end state, so nothing changes for a transition to
-          animate. */}
         <div className={cn('absolute inset-0', !forceReducedMotion && 'banner-settle')}>
           {bannerSlides.map((slide, slideIndex) => (
-            <Image
-              fill
+            <img
               key={slide.key}
               alt=''
               className={cn(
-                'object-cover',
-                // A narrow banner crops the art's sides. Taking more of that from the left keeps the
-                // empty space on the right wide enough for the slide's text.
+                'absolute inset-0 h-full w-full object-cover',
                 slide.slide === null && 'object-[65%_center]',
                 !forceReducedMotion &&
                   'motion-safe:transition-[opacity,scale] motion-safe:duration-700 motion-safe:ease-smooth',
@@ -171,7 +136,6 @@ export const RecommendedBanner = ({
           ))}
         </div>
 
-        {/* Hero art has no safe area for text, so this keeps the text readable over a bright image. */}
         <div
           className={cn(
             'pointer-events-none absolute inset-0 transition-opacity duration-700',
@@ -184,8 +148,6 @@ export const RecommendedBanner = ({
 
         {isDiscordSlide && (
           <>
-            {/* The whole slide's click target. Hidden from assistive tech and the tab order because
-              the visible button below does the same thing. */}
             <button
               aria-hidden
               className='absolute inset-0 cursor-pointer'
@@ -193,9 +155,6 @@ export const RecommendedBanner = ({
               type='button'
               onClick={() => openExternalLink(DISCORD_URL)}
             />
-            {/* Sized to the art's empty right side, which stays about 36% of the banner at any width
-              with the crop above. `pointer-events-none` so a click on the text reaches the button
-              above. */}
             <div
               className={cn(
                 'pointer-events-none absolute inset-y-0 right-0 z-10 flex w-[36%] flex-col items-center justify-center gap-3 px-4 pb-8 text-center',
@@ -204,14 +163,11 @@ export const RecommendedBanner = ({
             >
               <Logo className='text-white' height={44} width={44} />
               <p
-                className={cn(
-                  unbounded.className,
-                  'text-lg font-semibold @2xl:text-xl @4xl:text-2xl',
-                )}
+                className='text-lg font-semibold @2xl:text-xl @4xl:text-2xl'
+                style={{ fontFamily: 'var(--font-unbounded)' }}
               >
                 {t('common.appName')}
               </p>
-              {/* Separate pills rather than one sentence, so they wrap between items, never mid-phrase */}
               <ul className='flex flex-wrap justify-center gap-1.5'>
                 {DISCORD_SLIDE_PERKS.map(({ icon: Icon, label }) => (
                   <li
@@ -234,8 +190,6 @@ export const RecommendedBanner = ({
           </>
         )}
 
-        {/* `pointer-events-none` so this full-size layer doesn't cover the Discord slide's click target.
-          The controls inside turn pointer events back on. */}
         <div className='pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-4 p-6'>
           <h2
             className={cn(
@@ -250,9 +204,6 @@ export const RecommendedBanner = ({
             <div className='pointer-events-auto flex min-w-0 flex-1 flex-col gap-4'>
               {game && (
                 <>
-                  {/* Keyed so the title fades in at the same speed as each new image. The buttons stay outside
-                it so they hold still between slides, and the fixed height stops a text title, which
-                is shorter than a logo, from shifting them. */}
                   <div
                     className={cn(
                       'flex h-40 items-end',
@@ -262,10 +213,9 @@ export const RecommendedBanner = ({
                   >
                     {logo ? (
                       <div className='relative h-full w-full max-w-160'>
-                        <Image
-                          fill
+                        <img
                           alt={name}
-                          className='object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]'
+                          className='absolute inset-0 h-full w-full object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]'
                           src={logo}
                         />
                       </div>

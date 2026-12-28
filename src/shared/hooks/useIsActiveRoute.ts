@@ -1,8 +1,6 @@
-import { useRouter } from 'next/router'
+import { useLocation } from 'react-router-dom'
 
-// Single source of truth for "is this nav item the current page" - computed once here instead of
-// re-derived independently per component, unlike `main`'s duplicated `effectivePage` computation.
 export const useIsActiveRoute = (href: string) => {
-  const router = useRouter()
-  return router.pathname === href
+  const { pathname } = useLocation()
+  return pathname === href
 }

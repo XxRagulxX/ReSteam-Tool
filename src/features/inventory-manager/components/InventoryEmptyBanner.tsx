@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { TbCards, TbPackageExport } from 'react-icons/tb'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, cn } from '@heroui/react'
-import Image from 'next/image'
-import { useRouter } from 'next/router'
 import { PageBanner, PageBannerPreview } from '@/shared/components/dashboard/PageBanner'
 import { usePlatformStore } from '@/shared/stores/platformStore'
 import { navigateWithPageTransition } from '@/shared/utils/pageTransition'
@@ -56,13 +55,7 @@ const PreviewItem = ({ item }: { item: (typeof PREVIEW_ITEMS)[number] }) => {
           item.foil && forceReducedMotion && 'force-reduced-motion',
         )}
       >
-        <Image
-          alt=''
-          className='h-24 w-full object-contain'
-          height={96}
-          src={item.image}
-          width={96}
-        />
+        <img alt='' className='h-24 w-full object-contain' src={item.image} />
         <div className='flex w-full min-w-0 flex-col items-center text-xs'>
           <span className='w-full truncate text-center font-medium'>{item.name}</span>
           <span className='w-full truncate text-center text-muted'>{item.appName}</span>
@@ -100,14 +93,15 @@ export const InventoryPreview = () => {
 // in the toolbar above, so the one button here points at how a user gets items to sell.
 export const InventoryEmptyBanner = () => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   return (
     <PageBanner
       actions={
         <Button
           className='bg-white text-black hover:bg-white/85'
-          onPress={() => navigateWithPageTransition(router, '/dashboard/card-farming')}
+          onPress={() => navigateWithPageTransition(navigate, pathname, '/dashboard/card-farming')}
         >
           <TbCards fontSize={18} />
           {t('dashboard.sidebar.nav.cardFarming')}

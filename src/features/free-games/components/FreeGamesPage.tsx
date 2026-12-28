@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbRefresh, TbSettings } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useClaimFreeGame } from '../hooks/useClaimFreeGame'
 import { useFreeGames } from '../hooks/useFreeGames'
 import { errorMessageKey } from '../utils/errorMessageKey'
 import { FreeGamesEmptyBanner } from './FreeGamesEmptyBanner'
 import { FreeGamesGrid } from './FreeGamesGrid'
 import { Alert, Button } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { PageBannerArea } from '@/shared/components/dashboard/PageBanner'
 import { PageBody } from '@/shared/components/dashboard/PageBody'
 import { PageTitle, PageToolbar } from '@/shared/components/dashboard/PageToolbar'
@@ -23,7 +23,7 @@ import { useSettingsModalStore } from '@/shared/stores/settingsModalStore'
 // one claim_free_game command handles it.
 export const FreeGamesPage = () => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const openSettings = useSettingsModalStore(state => state.open)
   const account = useSessionStore(state => state.account)
   const { freeGames, isLoading, isRefreshing, errorCode, refresh } = useFreeGames()
@@ -31,9 +31,9 @@ export const FreeGamesPage = () => {
 
   useEffect(() => {
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   if (!account) {
     return null

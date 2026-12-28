@@ -2,7 +2,6 @@ import { dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { FlatCompat } from '@eslint/eslintrc'
 import js from '@eslint/js'
-import nextPlugin from '@next/eslint-plugin-next'
 import typescriptParser from '@typescript-eslint/parser'
 import i18nextPlugin from 'eslint-plugin-i18next'
 import reactPlugin from 'eslint-plugin-react'
@@ -19,25 +18,12 @@ const compat = new FlatCompat({
 
 const config = [
   {
-    ignores: [
-      '.next/**/*',
-      'out/**/*',
-      'node_modules/**/*',
-      'src-tauri/**/*',
-      'docs/public/**/*',
-      'docs/.next/**/*',
-      'docs/out/**/*',
-      'docs/.source/**/*',
-      'docs/node_modules/**/*',
-      '*.d.ts',
-      'docs/*.d.ts',
-    ],
+    ignores: ['dist/**/*', 'node_modules/**/*', 'src-tauri/**/*', '*.d.ts'],
   },
   ...compat.extends('plugin:@typescript-eslint/recommended'),
   {
     plugins: {
       'unused-imports': unusedImports,
-      '@next/next': nextPlugin,
       'react': reactPlugin,
       'react-hooks': reactHooksPlugin,
     },
@@ -81,8 +67,6 @@ const config = [
         },
       ],
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
-      '@next/next/no-img-element': 'error',
-      '@next/next/no-html-link-for-pages': 'error',
       'react/no-unescaped-entities': 'error',
       'react/jsx-key': 'error',
       'react/jsx-no-duplicate-props': 'error',

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { cn, Modal, Spinner, toast } from '@heroui/react'
-import { useRouter } from 'next/router'
 import GuardCodeForm from '@/features/agent-sign-in/components/GuardCodeForm'
 import SteamSignInForm from '@/features/agent-sign-in/components/SteamSignInForm'
 import { useAgentQrSignIn } from '@/features/agent-sign-in/hooks/useAgentQrSignIn'
@@ -50,7 +50,7 @@ const StepHeader = ({ title, onBack, isBackHidden = false }: StepHeaderProps) =>
 // by the time that fires.
 const AddAccountModalBody = ({ onClose }: AddAccountModalBodyProps) => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const [phase, setPhase] = useState<AddAccountPhase>('landing')
   const hasLocalAccount = useSessionStore(state =>
     Object.values(state.accounts).some(account => account.mode === 'local'),
@@ -86,7 +86,7 @@ const AddAccountModalBody = ({ onClose }: AddAccountModalBodyProps) => {
       console.error('Error resolving newly added account summary:', error)
     }
     toast.success(t('dashboard.sidebar.accountSwitcher.addAccount.added', { name: displayName }))
-    void router.push('/dashboard')
+    navigate('/dashboard')
     onClose()
   }
 

@@ -3,12 +3,12 @@ import type { IdleOwner } from '../types'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbPlayerStopFilled } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useIdling } from '../hooks/useIdling'
 import { groupIdlingGames } from '../utils/groupIdlingGames'
 import { IdlingEmptyBanner } from './IdlingEmptyBanner'
 import { IdlingSection } from './IdlingSection'
 import { Alert, Button, Skeleton } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { useGamesList } from '@/features/games-list/hooks/useGamesList'
 import { errorMessageKey as gamesErrorMessageKey } from '@/features/games-list/utils/errorMessageKey'
 import { BackToTopButton } from '@/shared/components/BackToTopButton'
@@ -37,7 +37,7 @@ const SECTION_TITLE_KEY: Record<IdleOwner | 'other', TranslationKey> = {
 // against - idlingStore only tracks app ids, not game details.
 export const IdlingPage = () => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const account = useSessionStore(state => state.account)
   const { phase, games, errorCode: gamesErrorCode, refresh } = useGamesList()
   const {
@@ -57,9 +57,9 @@ export const IdlingPage = () => {
     // Same as GamesPage: nothing in this rewrite yet persists "who's signed in" across a page
     // load that didn't just come from a sign-in flow (see sessionStore's doc comment).
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   if (!account) {
     return null

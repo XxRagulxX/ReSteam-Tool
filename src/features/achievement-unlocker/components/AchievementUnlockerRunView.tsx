@@ -11,7 +11,6 @@ import { TbCheck, TbClockHour4 } from 'react-icons/tb'
 import { List } from 'react-window'
 import { AchievementUnlockerCompletedRow } from './AchievementUnlockerCompletedRow'
 import { cn, ProgressBar } from '@heroui/react'
-import Image from 'next/image'
 import { GamePosterCard } from '@/shared/components/GamePosterCard'
 import { RunHero, RunHeroCard } from '@/shared/components/running/RunHero'
 import {
@@ -60,7 +59,7 @@ const gameColor = (index: number) =>
   index === 0 ? 'var(--accent)' : `oklch(0.74 0.14 ${(254 + index * 97) % 360})`
 
 const AchievementIcon = ({ appId, icon, size }: { appId: number; icon: string; size: number }) => (
-  <Image
+  <img
     alt=''
     className='shrink-0 rounded-lg'
     height={size}

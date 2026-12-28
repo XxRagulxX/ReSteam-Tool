@@ -5,7 +5,6 @@ import { SiExpertsexchange } from 'react-icons/si'
 import { TbAward, TbChartLine, TbLock, TbLockOpen } from 'react-icons/tb'
 import { getCurrencyNumberFormatOptions, getCurrencyStep } from '../utils/currency'
 import { Button, Checkbox, cn, Spinner } from '@heroui/react'
-import Image from 'next/image'
 import { AppTooltip } from '@/shared/components/AppTooltip'
 import { InputField } from '@/shared/components/InputField'
 import { usePlatformStore } from '@/shared/stores/platformStore'
@@ -155,7 +154,7 @@ export const InventoryItemCard = ({
 
         <div className={cn('flex items-center gap-3 px-3 pt-1 pb-3', isLocked && 'opacity-50')}>
           <div className='flex size-24 shrink-0 items-center justify-center'>
-            <Image
+            <img
               alt={item.fullName}
               className='h-full w-full object-contain'
               height={96}

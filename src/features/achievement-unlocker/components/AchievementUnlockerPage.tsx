@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RiSearchLine } from 'react-icons/ri'
 import { TbPlayerPlayFilled, TbPlayerStopFilled, TbPlus, TbSettings } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useAchievementUnlockerQueue } from '../hooks/useAchievementUnlockerQueue'
 import { useAchievementUnlockerRun } from '../hooks/useAchievementUnlockerRun'
 import { errorMessageKey as achievementUnlockerErrorMessageKey } from '../utils/errorMessageKey'
@@ -28,7 +29,6 @@ import {
   TabsRoot,
   Typography,
 } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { NoGamesBanner } from '@/features/games-list/components/NoGamesBanner'
 import { useGamesList } from '@/features/games-list/hooks/useGamesList'
 import { errorMessageKey as gamesErrorMessageKey } from '@/features/games-list/utils/errorMessageKey'
@@ -65,7 +65,7 @@ type AchievementUnlockerTab = 'browse' | 'queue'
 // push it well past "small/bounded".
 export const AchievementUnlockerPage = () => {
   const { t, i18n } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const openSettings = useSettingsModalStore(state => state.open)
   const account = useSessionStore(state => state.account)
   const { phase, games, errorCode: gamesErrorCode, refresh } = useGamesList()
@@ -141,9 +141,9 @@ export const AchievementUnlockerPage = () => {
 
   useEffect(() => {
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   const handleStop = async () => {
     await stop()

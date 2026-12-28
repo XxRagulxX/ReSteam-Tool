@@ -17,7 +17,6 @@ import { AchievementManagerSidebarSkeleton } from './AchievementManagerSkeletons
 import { DlcBadge } from './DlcBadge'
 import { ProgressRing } from './ProgressRing'
 import { Button, cn, Typography } from '@heroui/react'
-import Image from 'next/image'
 import { AppTooltip } from '@/shared/components/AppTooltip'
 import { openExternalLink } from '@/shared/utils/links'
 
@@ -209,8 +208,7 @@ export const AchievementManagerSidebar = ({
       <div className='flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4'>
         <div className='flex flex-col gap-3 px-1 pt-2'>
           {!artFailed && (
-            <Image
-              unoptimized
+            <img
               alt=''
               className='aspect-460/215 w-full rounded-xl object-cover'
               height={215}

@@ -3,6 +3,7 @@ import type { FilterKey } from './InventoryFilterPanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbHammer, TbRefresh } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useBadgeCrafting } from '../hooks/useBadgeCrafting'
 import { useInventory } from '../hooks/useInventory'
 import { useLockedItems } from '../hooks/useLockedItems'
@@ -30,7 +31,6 @@ import {
   TabsRoot,
   toast,
 } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { PageBannerArea } from '@/shared/components/dashboard/PageBanner'
 import { PageBody } from '@/shared/components/dashboard/PageBody'
 import { CountChip } from '@/shared/components/dashboard/PageToolbar'
@@ -77,7 +77,7 @@ type InventoryTab = 'items' | 'badges'
 // on every visit, since Items is what most people come here for.
 export const InventoryManagerPage = () => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const account = useSessionStore(state => state.account)
   const openSettings = useSettingsModalStore(state => state.open)
   const isSettingsModalOpen = useSettingsModalStore(state => state.isOpen)
@@ -134,9 +134,9 @@ export const InventoryManagerPage = () => {
 
   useEffect(() => {
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   // The Settings modal is an overlay (see useSettingsModalStore's doc comment), not a route change,
   // so this page never remounts while it's open - re-read this page's own settings copy on the

@@ -1,9 +1,9 @@
 import type { AccountKey } from '@/shared/stores/sessionStore'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { AccountStatusModal } from './AccountStatusModal'
 import { Alert, Button, toast } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { errorMessageKey } from '@/features/agent-sign-in/utils/errorMessageKey'
 import { signOutAccount } from '@/shared/hooks/signOutAccount'
 import { useAddAccountModalStore } from '@/shared/stores/addAccountModalStore'
@@ -116,7 +116,7 @@ interface SessionEndedBodyProps extends ReauthModalBodyProps {
 // settings are keyed by SteamID64 on disk, so they're still there once the user is back.
 const SessionEndedBody = ({ accountKey, username, onClose }: SessionEndedBodyProps) => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const [isSigningOut, setIsSigningOut] = useState(false)
   const openAddAccount = useAddAccountModalStore(state => state.open)
 
@@ -130,7 +130,7 @@ const SessionEndedBody = ({ accountKey, username, onClose }: SessionEndedBodyPro
     if (wasActive) useSearchStore.getState().clearAllQueries()
     onClose()
     if (accountsRemaining === 0) {
-      void router.replace('/')
+      void navigate('/', { replace: true })
     } else {
       openAddAccount()
     }

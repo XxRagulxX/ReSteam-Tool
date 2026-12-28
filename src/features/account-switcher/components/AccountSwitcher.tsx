@@ -9,8 +9,8 @@ import {
   TbPlayerPauseFilled,
   TbPlus,
 } from 'react-icons/tb'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertDialog, Avatar, Button, cn, Popover, Spinner, toast } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { AppTooltip } from '@/shared/components/AppTooltip'
 import { signOutAccount } from '@/shared/hooks/signOutAccount'
 import { useAccountSummaryStore } from '@/shared/stores/accountSummaryStore'
@@ -185,7 +185,8 @@ interface AccountSwitcherProps {
 
 export const AccountSwitcher = ({ compact = false }: AccountSwitcherProps) => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [isOpen, setIsOpen] = useState(false)
   const [pendingSignOut, setPendingSignOut] = useState<PendingSignOut | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
@@ -235,7 +236,7 @@ export const AccountSwitcher = ({ compact = false }: AccountSwitcherProps) => {
     }
     // The switch and the redirect share one crossfade, so the old account's page fades into the new
     // account's Games page instead of jumping (see pageTransition.ts).
-    void navigateWithPageTransition(router, '/dashboard', () => {
+    void navigateWithPageTransition(navigate, pathname, '/dashboard', () => {
       switchAccount(key)
       // A query is scoped to the previous account's data (owned games, achievements, cards) -
       // stale once the active account changes, same reasoning as the page redirect above.
@@ -259,7 +260,7 @@ export const AccountSwitcher = ({ compact = false }: AccountSwitcherProps) => {
       useSearchStore.getState().clearAllQueries()
     }
     if (accountsRemaining === 0) {
-      router.replace('/')
+      navigate('/', { replace: true })
     } else if (wasActive) {
       // Signing out the active account auto-switches sessionStore to another signed-in one (see
       // clearAccount in sessionStore.ts) - same feedback as an explicit switch via handleSwitch,

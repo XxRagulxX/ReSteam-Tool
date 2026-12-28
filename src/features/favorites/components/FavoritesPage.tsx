@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RiSearchLine } from 'react-icons/ri'
 import { TbPlus } from 'react-icons/tb'
+import { useNavigate } from 'react-router-dom'
 import { useFavorites } from '../hooks/useFavorites'
 import { errorMessageKey as favoritesErrorMessageKey } from '../utils/errorMessageKey'
 import { FavoritesBrowseGrid } from './FavoritesBrowseGrid'
@@ -20,7 +21,6 @@ import {
   TabsRoot,
   Typography,
 } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { NoGamesBanner } from '@/features/games-list/components/NoGamesBanner'
 import { useGamesList } from '@/features/games-list/hooks/useGamesList'
 import { errorMessageKey as gamesErrorMessageKey } from '@/features/games-list/utils/errorMessageKey'
@@ -54,7 +54,7 @@ type FavoritesTab = 'browse' | 'list'
 // filtering here too.
 export const FavoritesPage = () => {
   const { t, i18n } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
   const account = useSessionStore(state => state.account)
   const { phase, games, errorCode: gamesErrorCode, refresh } = useGamesList()
   const {
@@ -93,9 +93,9 @@ export const FavoritesPage = () => {
 
   useEffect(() => {
     if (!account) {
-      router.replace('/')
+      navigate('/', { replace: true })
     }
-  }, [account, router])
+  }, [account, navigate])
 
   // Search only filters the "browse" tab (see the file-level comment above) - hide the titlebar
   // affordance entirely while on the unfiltered "list" tab rather than leave it visibly present

@@ -4,11 +4,11 @@ import type { BadgeCraftResult, BadgeCraftSummary, CraftableBadge } from '../../
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TbCards } from 'react-icons/tb'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { badgeKeyOf } from '../../hooks/useBadgeCrafting'
 import { InventoryPreview } from '../InventoryEmptyBanner'
 import { BadgeCraftCard } from './BadgeCraftCard'
 import { Alert, Button, CloseButton, ProgressBar } from '@heroui/react'
-import { useRouter } from 'next/router'
 import { PageBanner, PageBannerArea } from '@/shared/components/dashboard/PageBanner'
 import { GameGridSkeleton } from '@/shared/components/GameGridSkeleton'
 import { navigateWithPageTransition } from '@/shared/utils/pageTransition'
@@ -133,7 +133,8 @@ export const InventoryBadgesTab = ({
   onDismissLastRun,
 }: InventoryBadgesTabProps) => {
   const { t } = useTranslation()
-  const router = useRouter()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   // Names of every badge seen this visit, so the results list can still name one that dropped off
   // the grid (e.g. its set turned out to be gone).
   const namesRef = useRef(new Map<string, string>())
@@ -198,7 +199,9 @@ export const InventoryBadgesTab = ({
             actions={
               <Button
                 className='bg-white text-black hover:bg-white/85'
-                onPress={() => navigateWithPageTransition(router, '/dashboard/card-farming')}
+                onPress={() =>
+                  navigateWithPageTransition(navigate, pathname, '/dashboard/card-farming')
+                }
               >
                 <TbCards fontSize={18} />
                 {t('dashboard.sidebar.nav.cardFarming')}
