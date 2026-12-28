@@ -1,40 +1,20 @@
 import type { RecommendedSlide } from '../hooks/useRecommendedSlides'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FaDiscord } from 'react-icons/fa6'
 import {
-  TbBell,
   TbChevronLeft,
   TbChevronRight,
-  TbLifebuoy,
-  TbMessages,
   TbPlayerPlayFilled,
   TbPlayerStopFilled,
   TbTrophyFilled,
 } from 'react-icons/tb'
 import { Button, cn } from '@heroui/react'
-import { Logo } from '@/shared/components/dashboard/Logo'
 import { useAchievementManagerStore } from '@/shared/stores/achievementManagerStore'
 import { usePlatformStore } from '@/shared/stores/platformStore'
 import { gameCardContextAttrs } from '@/shared/utils/gameCardContext'
-import { DISCORD_URL, openExternalLink } from '@/shared/utils/links'
 import { revealTitleIfTruncated } from '@/shared/utils/revealTitleIfTruncated'
 
 const AUTO_ADVANCE_MS = 7000
-const DISCORD_SLIDE_KEY = 'discord'
-const DISCORD_SLIDE_ART = '/recommended/discord-banner.svg'
-const DISCORD_SLIDE_CTA = 'Join our Discord'
-const DISCORD_SLIDE_PERKS = [
-  { icon: TbMessages, label: 'Community chat' },
-  { icon: TbLifebuoy, label: 'Help & support' },
-  { icon: TbBell, label: 'App updates' },
-]
-
-interface BannerSlide {
-  key: string | number
-  hero: string
-  slide: RecommendedSlide | null
-}
 
 interface RecommendedBannerProps {
   slides: RecommendedSlide[]
@@ -55,39 +35,24 @@ export const RecommendedBanner = ({
   const [activeIndex, setActiveIndex] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
 
-  const bannerSlides = useMemo(() => {
-    const games = slides.map<BannerSlide>(slide => ({
-      key: slide.game.appId,
-      hero: slide.hero,
-      slide,
-    }))
-    games.splice(Math.ceil(games.length / 2), 0, {
-      key: DISCORD_SLIDE_KEY,
-      hero: DISCORD_SLIDE_ART,
-      slide: null,
-    })
-    return games
-  }, [slides])
-
-  const index = activeIndex % bannerSlides.length
-  const current = bannerSlides[index]
-  const game = current.slide?.game ?? null
-  const logo = current.slide?.logo ?? null
+  const index = activeIndex % slides.length
+  const current = slides[index]
+  const game = current?.game ?? null
+  const logo = current?.logo ?? null
   const name = game ? (game.name ?? t('dashboard.games.unknownName', { appId: game.appId })) : ''
   const isIdling = game !== null && idlingAppIds.includes(game.appId)
-  const isDiscordSlide = game === null
-  const hasMultipleSlides = bannerSlides.length > 1
+  const hasMultipleSlides = slides.length > 1
 
-  const goTo = (next: number) => setActiveIndex((next + bannerSlides.length) % bannerSlides.length)
+  const goTo = (next: number) => setActiveIndex((next + slides.length) % slides.length)
 
   useEffect(() => {
     if (isPaused || !hasMultipleSlides) return
     const timeout = setTimeout(
-      () => setActiveIndex(previous => (previous + 1) % bannerSlides.length),
+      () => setActiveIndex(previous => (previous + 1) % slides.length),
       AUTO_ADVANCE_MS,
     )
     return () => clearTimeout(timeout)
-  }, [index, isPaused, hasMultipleSlides, bannerSlides.length])
+  }, [index, isPaused, hasMultipleSlides, slides.length])
 
   return (
     <div className='relative h-full w-full'>
@@ -96,9 +61,9 @@ export const RecommendedBanner = ({
           aria-hidden
           className='pointer-events-none absolute inset-0 scale-[1.03] opacity-40 blur-[60px] brightness-75 saturate-125'
         >
-          {bannerSlides.map((slide, slideIndex) => (
+          {slides.map((slide, slideIndex) => (
             <img
-              key={slide.key}
+              key={slide.game.appId}
               alt=''
               className={cn(
                 'absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-smooth',
@@ -119,13 +84,12 @@ export const RecommendedBanner = ({
         {...(game ? gameCardContextAttrs(game.appId, name) : {})}
       >
         <div className={cn('absolute inset-0', !forceReducedMotion && 'banner-settle')}>
-          {bannerSlides.map((slide, slideIndex) => (
+          {slides.map((slide, slideIndex) => (
             <img
-              key={slide.key}
+              key={slide.game.appId}
               alt=''
               className={cn(
                 'absolute inset-0 h-full w-full object-cover',
-                slide.slide === null && 'object-[65%_center]',
                 !forceReducedMotion &&
                   'motion-safe:transition-[opacity,scale] motion-safe:duration-700 motion-safe:ease-smooth',
                 slideIndex === index ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0',
@@ -136,67 +100,13 @@ export const RecommendedBanner = ({
           ))}
         </div>
 
-        <div
-          className={cn(
-            'pointer-events-none absolute inset-0 transition-opacity duration-700',
-            isDiscordSlide && 'opacity-0',
-          )}
-        >
+        <div className='pointer-events-none absolute inset-0 transition-opacity duration-700'>
           <div className='absolute inset-0 bg-linear-to-r from-black/85 via-black/35 to-transparent' />
           <div className='absolute inset-0 bg-linear-to-t from-black/60 to-transparent to-50%' />
         </div>
 
-        {isDiscordSlide && (
-          <>
-            <button
-              aria-hidden
-              className='absolute inset-0 cursor-pointer'
-              tabIndex={-1}
-              type='button'
-              onClick={() => openExternalLink(DISCORD_URL)}
-            />
-            <div
-              className={cn(
-                'pointer-events-none absolute inset-y-0 right-0 z-10 flex w-[36%] flex-col items-center justify-center gap-3 px-4 pb-8 text-center',
-                !forceReducedMotion && 'banner-title-fade',
-              )}
-            >
-              <Logo className='text-white' height={44} width={44} />
-              <p
-                className='text-lg font-semibold @2xl:text-xl @4xl:text-2xl'
-                style={{ fontFamily: 'var(--font-unbounded)' }}
-              >
-                {t('common.appName')}
-              </p>
-              <ul className='flex flex-wrap justify-center gap-1.5'>
-                {DISCORD_SLIDE_PERKS.map(({ icon: Icon, label }) => (
-                  <li
-                    key={label}
-                    className='flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-white/85'
-                  >
-                    <Icon fontSize={13} />
-                    {label}
-                  </li>
-                ))}
-              </ul>
-              <Button
-                className='pointer-events-auto mt-1 bg-[#5865F2] text-white shadow-[0_0_24px_-4px_#5865F2] hover:bg-[#6D78F5]'
-                onPress={() => openExternalLink(DISCORD_URL)}
-              >
-                <FaDiscord fontSize={18} />
-                {DISCORD_SLIDE_CTA}
-              </Button>
-            </div>
-          </>
-        )}
-
         <div className='pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-4 p-6'>
-          <h2
-            className={cn(
-              'text-3xl font-black tracking-tight drop-shadow-md transition-opacity duration-700',
-              isDiscordSlide && 'opacity-0',
-            )}
-          >
+          <h2 className='text-3xl font-black tracking-tight drop-shadow-md transition-opacity duration-700'>
             {t('dashboard.games.carousels.recommended')}
           </h2>
 
@@ -270,15 +180,11 @@ export const RecommendedBanner = ({
                   <TbChevronLeft fontSize={16} />
                 </Button>
                 <div className='flex items-center gap-1.5 px-1'>
-                  {bannerSlides.map((slide, slideIndex) => (
+                  {slides.map((slide, slideIndex) => (
                     <button
-                      key={slide.key}
+                      key={slide.game.appId}
                       aria-current={slideIndex === index}
-                      aria-label={
-                        slide.slide
-                          ? (slide.slide.game.name ?? String(slide.slide.game.appId))
-                          : DISCORD_SLIDE_CTA
-                      }
+                      aria-label={slide.game.name ?? String(slide.game.appId)}
                       className={cn(
                         'h-1.5 cursor-pointer rounded-full transition-all duration-300',
                         slideIndex === index
