@@ -344,18 +344,10 @@ pub fn run() {
 /// because `on_new_window` can only be attached at build time, never to an existing window.
 ///
 /// Without a new-window handler, wry silently swallows every new-window request (a
-/// `target="_blank"` link or `window.open`) and nothing happens. That's what made the Chatway
-/// help-desk widget's Discord/GitHub channel buttons dead: they call `window.open` from inside
-/// Chatway's own cross-origin iframe, so the app's frontend can't intercept them, and only the
-/// native webview layer ever sees them. Every such request now opens in the user's default browser
-/// instead. The app never wants a second in-app webview window, so the in-app request is always
-/// denied. Only http(s) is forwarded, so a page in the webview can't use this to launch an
-/// arbitrary protocol handler.
-///
-/// Plain anchor clicks inside a cross-origin iframe (links in Chatway chat messages, links in the
-/// `ChangelogModal` release notes) never raise a new-window request at all, though `window.open`
-/// from the same iframe does. `iframe_link_bridge.js` rewrites those clicks into `window.open`
-/// calls so they reach this handler too; see that file for details.
+/// `target="_blank"` link or `window.open`) and nothing happens. Every such request now opens in
+/// the user's default browser instead. The app never wants a second in-app webview window, so
+/// the in-app request is always denied. Only http(s) is forwarded, so a page in the webview can't
+/// use this to launch an arbitrary protocol handler.
 fn build_main_window(app_handle: &tauri::AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     use tauri::webview::NewWindowResponse;
     use tauri_plugin_opener::OpenerExt;
@@ -384,7 +376,6 @@ fn build_main_window(app_handle: &tauri::AppHandle) -> tauri::Result<tauri::Webv
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true);
     builder
-        .initialization_script_for_all_frames(include_str!("iframe_link_bridge.js"))
         .on_new_window(move |url, _features| {
             if matches!(url.scheme(), "http" | "https") {
                 match opener_handle.opener().open_url(url.as_str(), None::<&str>) {

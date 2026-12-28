@@ -1,4 +1,4 @@
-// Marks an app overlay that isn't a HeroUI Modal/AlertDialog (HelpDesk's live-chat backdrop), so
+// Marks an app overlay that isn't a HeroUI Modal/AlertDialog, so
 // `countOpenModals` sees it too. Put it on the element that only exists while the overlay is open.
 export const APP_OVERLAY_ATTR = 'data-app-overlay'
 
